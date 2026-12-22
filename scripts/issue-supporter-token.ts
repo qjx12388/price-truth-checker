@@ -73,6 +73,12 @@ function getArg(args: string[], flag: string): string | undefined {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(
+      'Usage: node --experimental-strip-types scripts/issue-supporter-token.ts --exp YYYYMM [--tier supporter] [--private-key-env SUPPORTER_SIGNING_PRIVATE_KEY | --private-key-file key.pem] [--public-key spki_b64]',
+    );
+    process.exit(0);
+  }
   const expRaw = getArg(args, '--exp');
   const tierRaw = getArg(args, '--tier') ?? 'supporter';
   const keyEnvName =

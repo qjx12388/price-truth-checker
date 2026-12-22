@@ -1,6 +1,19 @@
 (() => {
-  const API_BASE = 'https://api.price-truth-checker.app';
+  const isLocalHost =
+    location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const API_BASE = isLocalHost ? '' : 'https://api.price-truth-checker.app';
   const MIN_K = 30;
+  const FETCH_TIMEOUT_MS = 4000;
+
+  async function fetchWithTimeout(url, opts = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      return await fetch(url, { ...opts, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const CSV_HEADER =
     'week_label,generated_at,merchant,currency,sample_tier,median_markup_pct,median_mandatory_fee_pct,member_vs_guest_gap_rate_pct,promo_conditional_rate_pct';
 
@@ -242,7 +255,7 @@
 
   async function handleDownloadCsv() {
     try {
-      const res = await fetch(`${API_BASE}/v1/index/summary?format=csv`, {
+      const res = await fetchWithTimeout(`${API_BASE}/v1/index/summary?format=csv`, {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         cache: 'no-store',
@@ -259,7 +272,7 @@
 
   async function loadIndex() {
     try {
-      const res = await fetch(`${API_BASE}/v1/index/summary`, {
+      const res = await fetchWithTimeout(`${API_BASE}/v1/index/summary`, {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         cache: 'no-store',

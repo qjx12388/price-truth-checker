@@ -78,14 +78,32 @@
   }
 
   setText('release-version', `v${calibration.release}`);
-  const apiBase = String(calibration.api_base_url || '').replace(/\/+$/, '');
+  const surfaces = Array.isArray(calibration.surfaces) ? calibration.surfaces : [];
+  const isLocalHost =
+    location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const apiBase = isLocalHost
+    ? ''
+    : String(calibration.api_base_url || '').replace(/\/+$/, '');
   let manifestMerchants = null;
   let healthState = 'offline';
   let driftAlerts = [];
   const driftByMerchant = new Map();
 
+  // Render static calibration rows immediately so the table never hangs on Loading...
+  renderRows(surfaces, manifestMerchants, driftByMerchant);
+
+  async function fetchWithTimeout(url, opts = {}, timeoutMs = 4000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...opts, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   try {
-    const manifestRes = await fetch(`${apiBase}/v1/selectors/manifest.json`, {
+    const manifestRes = await fetchWithTimeout(`${apiBase}/v1/selectors/manifest.json`, {
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
@@ -102,7 +120,7 @@
   }
 
   try {
-    const healthRes = await fetch(`${apiBase}/v1/health`, {
+    const healthRes = await fetchWithTimeout(`${apiBase}/v1/health`, {
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
@@ -149,7 +167,6 @@
     setText('cron-age', '—');
   }
 
-  const surfaces = Array.isArray(calibration.surfaces) ? calibration.surfaces : [];
   renderRows(surfaces, manifestMerchants, driftByMerchant);
 
   const overall = document.getElementById('overall-badge');

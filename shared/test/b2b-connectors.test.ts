@@ -167,6 +167,11 @@ describe('shared/b2b-connectors — D05-4 Concur, Navan & generic PII-stripping 
         expect(jsonOut).not.toContain(secret);
         expect(stdoutNavan).not.toContain(secret);
       }
+
+      const helpOut = execFileSync(process.execPath, [cliPath, '--help'], {
+        encoding: 'utf8',
+      });
+      expect(helpOut).toContain('Usage: b2b-audit');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

@@ -20,7 +20,13 @@ interface CliArgs {
   provider: B2bProvider;
 }
 
-function parseArgs(argv: readonly string[]): CliArgs {
+const USAGE =
+  'Usage: b2b-audit [--provider concur|navan|generic|auto] --input <bookings.csv|json> [--baseline <fares.csv|json>] [--out-dir <dir>] [--format both|json|csv]';
+
+function parseArgs(argv: readonly string[]): CliArgs | null {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    return null;
+  }
   let input = '';
   let baseline: string | undefined;
   let outDir = './b2b-audit-out';
@@ -59,9 +65,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
     }
   }
   if (!input) {
-    throw new Error(
-      'Usage: b2b-audit [--provider concur|navan|generic|auto] --input <bookings.csv|json> [--baseline <fares.csv|json>] [--out-dir <dir>] [--format both|json|csv]',
-    );
+    throw new Error(USAGE);
   }
   return { input, baseline, outDir, format, provider };
 }
@@ -93,7 +97,17 @@ export function formatExecutiveLeakageSummary(report: B2bAuditReport): string {
 }
 
 function main(): void {
-  const args = parseArgs(process.argv.slice(2));
+  let args: CliArgs | null;
+  try {
+    args = parseArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(2);
+  }
+  if (!args) {
+    process.stdout.write(`${USAGE}\n`);
+    process.exit(0);
+  }
   const bookingText = fs.readFileSync(path.resolve(args.input), 'utf8');
   const normalized = normalizeB2bBookings(bookingText, args.provider);
   const baselines = args.baseline

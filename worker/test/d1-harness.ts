@@ -3,7 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { D1Database, D1PreparedStatement, D1Result } from '../src/d1-types.js';
 
-const MIGRATIONS_DIR = path.resolve(__dirname, '../migrations');
+const MIGRATIONS_DIR = path.resolve(import.meta.dirname, '../migrations');
 
 export function createLocalD1(options: { upTo?: string } = {}): {
   db: D1Database;

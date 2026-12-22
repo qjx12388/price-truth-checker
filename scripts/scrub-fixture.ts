@@ -93,6 +93,12 @@ function collectHtmlFiles(dir: string): string[] {
 
 function main(): void {
   const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(
+      'Usage:\n  node --experimental-strip-types scripts/scrub-fixture.ts --scan [fixtures_dir]\n  node --experimental-strip-types scripts/scrub-fixture.ts <input.html> [output.html]',
+    );
+    process.exit(0);
+  }
   if (args.includes('--scan')) {
     const fixturesDir = path.resolve(
       args[args.indexOf('--scan') + 1] || 'fixtures',

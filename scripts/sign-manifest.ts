@@ -71,6 +71,12 @@ function getArg(args: string[], flag: string): string | undefined {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(
+      'Usage: node --experimental-strip-types scripts/sign-manifest.ts (--in candidate.json | --default) --out manifest.json [--private-key-env MANIFEST_SIGNING_PRIVATE_KEY | --private-key-file key.pem] [--public-key spki_b64] [--issued-at ISO]',
+    );
+    process.exit(0);
+  }
   const inPath = getArg(args, '--in');
   const outPath = getArg(args, '--out');
   const useDefault = args.includes('--default');
