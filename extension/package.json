@@ -1,0 +1,24 @@
+{
+  "name": "@price-truth-checker/extension",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build -b chrome --mv3 && wxt build -b firefox --mv3",
+    "build:chrome": "wxt build -b chrome --mv3",
+    "build:firefox": "wxt build -b firefox --mv3",
+    "zip:chrome": "wxt zip -b chrome --mv3",
+    "zip:firefox": "wxt zip -b firefox --mv3",
+    "typecheck": "wxt prepare && tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@price-truth-checker/shared": "*",
+    "preact": "^10.26.4"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.1",
+    "@types/chrome": "^0.0.312",
+    "wxt": "^0.20.6"
+  }
+}

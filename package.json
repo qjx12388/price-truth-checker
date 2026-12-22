@@ -1,0 +1,31 @@
+{
+  "name": "price-truth-checker",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "extension",
+    "worker",
+    "companion"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "npm run build -w shared && npm run build -w worker && npm run build -w extension && npm run build -w companion",
+    "build:chrome": "npm run build -w shared && npm run build:chrome -w extension",
+    "build:firefox": "npm run build -w shared && npm run build:firefox -w extension",
+    "build:companion": "npm run build -w shared && npm run build -w companion",
+    "b2b-audit": "node shared/dist/b2b-audit-cli.js",
+    "typecheck": "npm run build -w shared && npm run typecheck -w shared && npm run typecheck -w worker && npm run typecheck -w extension && npm run typecheck -w companion",
+    "test": "npm run build -w shared && vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "happy-dom": "^17.4.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}

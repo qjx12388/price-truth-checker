@@ -1,0 +1,27 @@
+{
+  "name": "Price Truth Companion",
+  "short_name": "PriceTruth",
+  "description": "Offline bilingual mobile quote & surcharge verifier (Cainiao, Ctrip/Umetrip, JD App, Airbnb, DoorDash).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}

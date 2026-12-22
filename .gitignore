@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*/dist/
+.output/
+extension/.output/
+.wxt/
+extension/.wxt/
+*.zip
+.wrangler/
+coverage/
+*.log
+.DS_Store
