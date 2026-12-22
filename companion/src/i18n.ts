@@ -16,6 +16,16 @@ export const EN_CATALOG = {
   btnLoadCainiaoSample: 'Load Cainiao Sample',
   btnLoadCtripSample: 'Load Ctrip/Umetrip Sample',
   btnClear: 'Clear',
+  sectionOcr: 'Optional On-Device Screenshot OCR (Zero Uploads)',
+  ocrNotice: 'Images stay 100% in RAM and are closed immediately after extraction. Same-origin /ocr/ packs only.',
+  btnEnableOcr: 'Enable Offline OCR (~12 MB)',
+  ocrEnabledBadge: 'Offline OCR Ready',
+  ocrAssetsMissing: 'Same-origin /ocr/ model packs are not deployed on this host yet. On iOS, use the zero-download Live Text Shortcut (Check-Price-Truth-OCR.plist) or paste text above.',
+  ocrProcessing: 'Reading screenshot on-device…',
+  ocrPickImage: 'Select Screenshot (in-memory only)',
+  ocrLowConfidenceWarn: 'Low-confidence OCR lines (<70%) detected — verify highlighted numbers before exporting a Proof Card:',
+  ocrConfirmLabel: 'I have reviewed and confirmed all extracted amounts match my screenshot.',
+  ocrConfirmRequired: 'Confirm OCR numbers before exporting your Proof Card.',
   sectionParsed: '2. Extracted Breakdown & Clean URL',
   labelDetectedMerchant: 'Detected Surface',
   labelCleanUrl: 'Cleaned URL (tracking stripped)',
@@ -40,7 +50,7 @@ export const EN_CATALOG = {
   btnCopyMarkdown: 'Copy Markdown / 12315 Template',
   copiedNotice: 'Copied to clipboard',
   noPriceDetected: 'Paste a quote containing currency amounts (e.g. ¥12.00 or $25.00) to inspect.',
-  footerNote: '100% local parsing · Zero backend · Zero tracking · Zero affiliate links',
+  footerNote: '100% local parsing · Zero image uploads · Zero tracking · Zero affiliate links',
 } as const;
 
 export type CompanionMessageKey = keyof typeof EN_CATALOG;
@@ -61,6 +71,16 @@ export const ZH_CATALOG: Record<CompanionMessageKey, string> = {
   btnLoadCainiaoSample: '载入菜鸟寄件示例',
   btnLoadCtripSample: '载入携程/航旅示例',
   btnClear: '清空',
+  sectionOcr: '可选端侧截图 OCR（零图片上传）',
+  ocrNotice: '图片全程仅在设备内存处理，识别后立即释放，仅加载同源 /ocr/ 语言包。',
+  btnEnableOcr: '启用离线 OCR（约 12 MB）',
+  ocrEnabledBadge: '离线 OCR 已就绪',
+  ocrAssetsMissing: '当前站点尚未部署同源 /ocr/ 模型包。iOS 用户可直接使用零下载实况文本快捷指令（Check-Price-Truth-OCR.plist），或在上方粘贴文本。',
+  ocrProcessing: '正在本地识别截图…',
+  ocrPickImage: '选择截图（仅内存处理）',
+  ocrLowConfidenceWarn: '检测到低置信度识别行（<70%），导出证据卡前请核对以下数字：',
+  ocrConfirmLabel: '我已核对并确认提取的所有金额与截图一致。',
+  ocrConfirmRequired: '请先勾选确认 OCR 识别金额后再导出证据卡。',
   sectionParsed: '2. 解析明细与纯净链接',
   labelDetectedMerchant: '识别平台',
   labelCleanUrl: '纯净链接（已去除追踪参数）',
@@ -85,7 +105,7 @@ export const ZH_CATALOG: Record<CompanionMessageKey, string> = {
   btnCopyMarkdown: '复制 Markdown / 12315 模板',
   copiedNotice: '已复制到剪贴板',
   noPriceDetected: '请粘贴包含金额的报价文本（例如 ¥12.00 或 $25.00）开始解析。',
-  footerNote: '100% 本地解析 · 零后端 · 零追踪 · 零返佣链接',
+  footerNote: '100% 本地解析 · 零图片上传 · 零追踪 · 零返佣链接',
 };
 
 export function detectCompanionLocale(lang?: string): LocaleCode {

@@ -46,8 +46,10 @@ describe('companion — FR-09 offline mobile-flow parser & proof card', () => {
       path.resolve(__dirname, '../public/_headers'),
       'utf8',
     );
-    expect(headers).toContain("connect-src 'none'");
+    expect(headers).toContain("connect-src 'self'");
+    expect(headers).toContain("worker-src 'self'");
     expect(headers).toContain("default-src 'self'");
+    expect(headers).not.toMatch(/connect-src[^;]*https?:/i);
   });
 
   it('parses Cainiao (CN-PL-056) base freight vs packaging/insurance/overweight surcharges accurately', async () => {

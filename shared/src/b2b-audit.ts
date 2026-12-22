@@ -82,6 +82,8 @@ export interface B2bAuditReport {
   record_count: number;
   skipped_unmatched_count: number;
   pii_fields_stripped: true;
+  source_format?: string;
+  stripped_pii_columns?: string[];
   totals_by_currency: Array<{
     currency: string;
     record_count: number;
@@ -108,7 +110,7 @@ const VALID_BASELINE_SOURCES = new Set<string>([
   'contract_benchmark',
 ]);
 
-function parseCsvRows(csvText: string): string[][] {
+export function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -154,7 +156,7 @@ function parseCsvRows(csvText: string): string[][] {
   return rows;
 }
 
-function parseCsvObjects(csvText: string): Array<Record<string, string>> {
+export function parseCsvObjects(csvText: string): Array<Record<string, string>> {
   const matrix = parseCsvRows(csvText);
   const header = matrix[0];
   if (!header || header.length === 0) return [];

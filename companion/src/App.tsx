@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   buildProofCardData,
   formatMoneyMinor,
@@ -10,6 +10,7 @@ import {
   type ProofCardRedactions,
 } from '@price-truth-checker/shared';
 import { ct, detectCompanionLocale } from './i18n.js';
+import type { OcrController, OcrLineConfidence } from './ocr.js';
 import {
   buildCompanionProofCardInput,
   parseMobileQuote,
@@ -44,6 +45,57 @@ export function App() {
     maskStoreName: false,
     maskRegion: false,
   });
+  const ocrRef = useRef<OcrController | null>(null);
+  const [ocrReady, setOcrReady] = useState<boolean>(false);
+  const [ocrBusy, setOcrBusy] = useState<boolean>(false);
+  const [ocrError, setOcrError] = useState<string>('');
+  const [ocrLines, setOcrLines] = useState<OcrLineConfidence[]>([]);
+  const [ocrConfirmed, setOcrConfirmed] = useState<boolean>(false);
+
+  const hasLowConfOcr = ocrLines.some((l) => l.lowConfidence);
+  const exportBlockedByOcr = hasLowConfOcr && !ocrConfirmed;
+
+  useEffect(() => {
+    return () => {
+      ocrRef.current?.dispose();
+    };
+  }, []);
+
+  const handleEnableOcr = async () => {
+    setOcrError('');
+    setOcrBusy(true);
+    try {
+      const mod = await import('./ocr.js');
+      const controller = ocrRef.current ?? new mod.OcrController();
+      ocrRef.current = controller;
+      const result = await controller.enableOfflineOcr();
+      if (result.enabled) {
+        setOcrReady(true);
+      } else {
+        setOcrError(ct(locale, 'ocrAssetsMissing'));
+      }
+    } catch {
+      setOcrError(ct(locale, 'ocrAssetsMissing'));
+    } finally {
+      setOcrBusy(false);
+    }
+  };
+
+  const handleOcrFile = async (file: File | null | undefined) => {
+    if (!file || !ocrRef.current?.isEnabled()) return;
+    setOcrError('');
+    setOcrBusy(true);
+    try {
+      const res = await ocrRef.current.extractTextFromImage(file);
+      setQuoteA(res.text);
+      setOcrLines(res.lines);
+      setOcrConfirmed(!res.hasLowConfidence);
+    } catch {
+      setOcrError(ct(locale, 'ocrAssetsMissing'));
+    } finally {
+      setOcrBusy(false);
+    }
+  };
 
   const parsedA = useMemo(() => parseMobileQuote(quoteA), [quoteA]);
   const parsedB = useMemo(
@@ -86,6 +138,10 @@ export function App() {
 
   const handleExportPng = async (layout: 'landscape' | 'portrait') => {
     if (!parsedA.hasPricing) return;
+    if (exportBlockedByOcr) {
+      showNotice(ct(locale, 'ocrConfirmRequired'));
+      return;
+    }
     const card = await buildCard();
     const { bytes } = await renderProofCardPng(card, layout);
     const blob = new Blob(
@@ -107,6 +163,10 @@ export function App() {
 
   const handleCopyMarkdown = async () => {
     if (!parsedA.hasPricing) return;
+    if (exportBlockedByOcr) {
+      showNotice(ct(locale, 'ocrConfirmRequired'));
+      return;
+    }
     const card = await buildCard();
     await copyText(renderProofCardMarkdown(card));
   };
@@ -205,6 +265,72 @@ export function App() {
               }
             />
           </label>
+        </div>
+
+        <div class="notice">
+          <div class="row">
+            <strong>{ct(locale, 'sectionOcr')}</strong>
+            {ocrReady && <span class="pill ok">{ct(locale, 'ocrEnabledBadge')}</span>}
+          </div>
+          <p class="muted">{ct(locale, 'ocrNotice')}</p>
+          <div class="btn-row">
+            {!ocrReady ? (
+              <button
+                type="button"
+                disabled={ocrBusy}
+                onClick={() => void handleEnableOcr()}
+              >
+                {ocrBusy ? ct(locale, 'ocrProcessing') : ct(locale, 'btnEnableOcr')}
+              </button>
+            ) : (
+              <label class="field">
+                <span>{ct(locale, 'ocrPickImage')}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={ocrBusy}
+                  onChange={(e) => {
+                    const files = (e.currentTarget as HTMLInputElement).files;
+                    void handleOcrFile(files?.[0]);
+                  }}
+                />
+              </label>
+            )}
+          </div>
+          {ocrError && <p class="muted">{ocrError}</p>}
+          {hasLowConfOcr && (
+            <div>
+              <p class="muted">
+                <span class="pill amber">&lt;70%</span>{' '}
+                {ct(locale, 'ocrLowConfidenceWarn')}
+              </p>
+              {ocrLines
+                .filter((l) => l.lowConfidence)
+                .map((l, i) => (
+                  <div
+                    key={`ocr-low-${i}`}
+                    style={{
+                      background: 'rgba(245, 158, 11, 0.18)',
+                      padding: '4px 8px',
+                      borderRadius: '4px',
+                      marginTop: '4px',
+                    }}
+                  >
+                    {l.text} ({l.confidence}%)
+                  </div>
+                ))}
+              <label class="check-row" style={{ marginTop: '8px' }}>
+                <input
+                  type="checkbox"
+                  checked={ocrConfirmed}
+                  onChange={(e) =>
+                    setOcrConfirmed((e.currentTarget as HTMLInputElement).checked)
+                  }
+                />
+                <span>{ct(locale, 'ocrConfirmLabel')}</span>
+              </label>
+            </div>
+          )}
         </div>
       </section>
 
@@ -370,17 +496,23 @@ export function App() {
             <button
               type="button"
               class="primary"
+              disabled={exportBlockedByOcr}
               onClick={() => void handleExportPng('landscape')}
             >
               {ct(locale, 'btnExportPng')}
             </button>
             <button
               type="button"
+              disabled={exportBlockedByOcr}
               onClick={() => void handleExportPng('portrait')}
             >
               {ct(locale, 'btnExportPortraitPng')}
             </button>
-            <button type="button" onClick={() => void handleCopyMarkdown()}>
+            <button
+              type="button"
+              disabled={exportBlockedByOcr}
+              onClick={() => void handleCopyMarkdown()}
+            >
               {ct(locale, 'btnCopyMarkdown')}
             </button>
           </div>

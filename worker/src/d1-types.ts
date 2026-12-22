@@ -43,8 +43,10 @@ export interface WorkerEnv {
   DB: D1Database;
   RL_READ?: RateLimitBindingLike;
   RL_WRITE?: RateLimitBindingLike;
+  RL_HEALTH?: RateLimitBindingLike;
   SELECTOR_MANIFEST_JSON?: string;
   RATE_LIMIT_SALT?: string;
   ALLOWED_WRITE_ORIGINS?: string;
+  DRIFT_ALERT_WEBHOOK_URL?: string;
   ENVIRONMENT?: string;
 }

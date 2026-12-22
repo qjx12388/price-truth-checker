@@ -2,8 +2,13 @@ import {
   createDefaultManifest,
   isValidParityKey,
   MERCHANT_IDS,
+  validateHealthEventPayload,
   validateObservationPayload,
   type BucketStats,
+  type DailyCoverageSnapshot,
+  type HealthErrorCode,
+  type MerchantDriftStatus,
+  type MerchantId,
   type ParityResponse,
   type PublicIndexResponse,
   type TierFlag,
@@ -40,15 +45,44 @@ const READ_CORS_HEADERS: Record<string, string> = {
 
 const READ_LIMIT_PER_MIN = 60;
 const WRITE_LIMIT_PER_HOUR = 20;
+const HEALTH_LIMIT_PER_HOUR = 10;
 export const MAX_OBSERVATION_BODY_BYTES = 16 * 1024; // 16 KiB strict body cap
+export const MAX_HEALTH_EVENT_BODY_BYTES = 2 * 1024; // 2 KiB strict cap for 4-field event
 export const STALE_CRON_THRESHOLD_SEC = 7200; // Alert if cron older than 2 hours
+export const HEALTH_RETENTION_SEC = 30 * DAY_SECONDS; // 30-day rolling purge
+export const DRIFT_MIN_SAMPLES = 10;
+export const DRIFT_DEGRADED_RATIO = 0.2;
+export const DRIFT_CIRCUIT_BREAKER_COUNT = 5;
 
-type RouteClass = 'health' | 'manifest' | 'parity' | 'observations' | 'index' | 'other';
+type RouteClass =
+  | 'health'
+  | 'health_event'
+  | 'manifest'
+  | 'parity'
+  | 'observations'
+  | 'index'
+  | 'other';
 
 interface SystemHealthRow {
   last_cron_at: number;
   last_cron_deleted_obs: number;
   last_cron_deleted_buckets: number;
+}
+
+interface HealthBucketRow {
+  merchant: MerchantId;
+  adapter_version: string;
+  status: 'OK' | 'PARTIAL' | 'DEGRADED';
+  error_code: HealthErrorCode;
+  hit_count: number;
+}
+
+export interface DriftWebhookPayload {
+  merchant: MerchantId;
+  adapter_version: string;
+  degraded_pct: number;
+  sample_count: number;
+  top_error_code: HealthErrorCode;
 }
 
 export interface AggregateMetricsSnapshot {
@@ -58,6 +92,7 @@ export interface AggregateMetricsSnapshot {
 export interface WorkerRuntimeOptions {
   nowSec?: () => number;
   rateLimiter?: EphemeralRateLimiter;
+  fetchImpl?: typeof fetch;
 }
 
 function resolveWriteCorsOrigin(request: Request, env: WorkerEnv): string {
@@ -159,7 +194,7 @@ async function checkRateLimit(
   limiter: EphemeralRateLimiter,
   binding: RateLimitBindingLike | undefined,
   request: Request,
-  scope: 'read' | 'write',
+  scope: 'read' | 'write' | 'health',
   limit: number,
   windowSec: number,
   nowSec: number,
@@ -230,10 +265,205 @@ async function refreshBucketCache(
   return stats.sample_count;
 }
 
+export async function evaluateRollingDrift(
+  env: WorkerEnv,
+  nowSec: number,
+): Promise<MerchantDriftStatus[]> {
+  let rows: HealthBucketRow[] = [];
+  try {
+    const windowStart = Math.floor((nowSec - DAY_SECONDS) / 3600) * 3600;
+    const res = await env.DB.prepare(
+      `SELECT merchant, adapter_version, status, error_code, hit_count
+       FROM adapter_health_buckets
+       WHERE hour_bucket >= ?`,
+    )
+      .bind(windowStart)
+      .all<HealthBucketRow>();
+    rows = res.results ?? [];
+  } catch {
+    return [];
+  }
+
+  const byMerchant = new Map<
+    MerchantId,
+    {
+      sampleCount: number;
+      degradedCount: number;
+      okCount: number;
+      circuitBreakerCount: number;
+      versionCounts: Map<string, number>;
+      errorCounts: Map<HealthErrorCode, number>;
+    }
+  >();
+
+  for (const row of rows) {
+    let agg = byMerchant.get(row.merchant);
+    if (!agg) {
+      agg = {
+        sampleCount: 0,
+        degradedCount: 0,
+        okCount: 0,
+        circuitBreakerCount: 0,
+        versionCounts: new Map(),
+        errorCounts: new Map(),
+      };
+      byMerchant.set(row.merchant, agg);
+    }
+    const count = Number(row.hit_count) || 0;
+    agg.sampleCount += count;
+    if (row.status === 'DEGRADED') agg.degradedCount += count;
+    if (row.status === 'OK') agg.okCount += count;
+    if (row.error_code === 'circuit_breaker_open') {
+      agg.circuitBreakerCount += count;
+    }
+    agg.versionCounts.set(
+      row.adapter_version,
+      (agg.versionCounts.get(row.adapter_version) ?? 0) + count,
+    );
+    if (row.error_code !== 'none') {
+      agg.errorCounts.set(
+        row.error_code,
+        (agg.errorCounts.get(row.error_code) ?? 0) + count,
+      );
+    }
+  }
+
+  const out: MerchantDriftStatus[] = [];
+  for (const [merchant, agg] of byMerchant.entries()) {
+    const degradedPct =
+      agg.sampleCount > 0
+        ? Math.round((agg.degradedCount / agg.sampleCount) * 1000) / 10
+        : 0;
+    const dominantVersion =
+      [...agg.versionCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+      '0.3.0';
+    const topErrorCode: HealthErrorCode =
+      [...agg.errorCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+      'none';
+    const driftAlert =
+      (agg.sampleCount >= DRIFT_MIN_SAMPLES &&
+        agg.degradedCount / agg.sampleCount >= DRIFT_DEGRADED_RATIO) ||
+      agg.circuitBreakerCount >= DRIFT_CIRCUIT_BREAKER_COUNT;
+
+    out.push({
+      merchant,
+      adapter_version: dominantVersion,
+      sample_count: agg.sampleCount,
+      degraded_count: agg.degradedCount,
+      ok_count: agg.okCount,
+      circuit_breaker_count: agg.circuitBreakerCount,
+      degraded_pct: degradedPct,
+      top_error_code: topErrorCode,
+      drift_alert: driftAlert,
+    });
+  }
+
+  return out.sort((a, b) => a.merchant.localeCompare(b.merchant));
+}
+
+export async function sendDriftAlertWebhooks(
+  env: WorkerEnv,
+  drifts: readonly MerchantDriftStatus[],
+  fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
+): Promise<number> {
+  const webhookUrl = env.DRIFT_ALERT_WEBHOOK_URL?.trim();
+  if (!webhookUrl || !/^https?:\/\//i.test(webhookUrl)) return 0;
+
+  let sent = 0;
+  for (const d of drifts) {
+    if (!d.drift_alert) continue;
+    const payload: DriftWebhookPayload = {
+      merchant: d.merchant,
+      adapter_version: d.adapter_version,
+      degraded_pct: d.degraded_pct,
+      sample_count: d.sample_count,
+      top_error_code: d.top_error_code,
+    };
+    try {
+      const res = await fetchImpl(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+      if (res.ok) sent += 1;
+    } catch {
+      // Never fail scheduled cron purge because of transient webhook errors
+    }
+  }
+  return sent;
+}
+
+/**
+ * Compute and store a strictly scalar Day-60 daily coverage snapshot from active <24h rows.
+ * ZERO parity_key values are retained past 24h!
+ */
+export async function recordDailyCoverageSnapshot(
+  env: WorkerEnv,
+  nowSec: number,
+): Promise<DailyCoverageSnapshot | null> {
+  const day = new Date(nowSec * 1000).toISOString().slice(0, 10);
+  try {
+    const res = await env.DB.prepare(
+      `SELECT COUNT(*) AS obs_count
+       FROM price_observations
+       WHERE expires_at > ?
+       GROUP BY parity_key
+       ORDER BY obs_count DESC
+       LIMIT 500`,
+    )
+      .bind(nowSec)
+      .all<{ obs_count: number }>();
+
+    const activeTotalRow = await env.DB.prepare(
+      `SELECT COUNT(DISTINCT parity_key) AS total_keys
+       FROM price_observations
+       WHERE expires_at > ?`,
+    )
+      .bind(nowSec)
+      .first<{ total_keys: number }>();
+
+    const topRows = res.results ?? [];
+    const totalActiveKeys = Number(activeTotalRow?.total_keys ?? 0);
+    const top500KeysNGe2 = topRows.filter(
+      (r) => Number(r.obs_count) >= 2,
+    ).length;
+    const coveragePct = Math.round((top500KeysNGe2 / 500) * 1000) / 10;
+
+    await env.DB.prepare(
+      `INSERT INTO daily_coverage_snapshots (
+         day, total_active_keys, top500_keys_n_ge_2, coverage_pct, captured_at
+       ) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(day) DO UPDATE SET
+         total_active_keys = excluded.total_active_keys,
+         top500_keys_n_ge_2 = excluded.top500_keys_n_ge_2,
+         coverage_pct = excluded.coverage_pct,
+         captured_at = excluded.captured_at`,
+    )
+      .bind(day, totalActiveKeys, top500KeysNGe2, coveragePct, nowSec)
+      .run();
+
+    return {
+      day,
+      total_active_keys: totalActiveKeys,
+      top500_keys_n_ge_2: top500KeysNGe2,
+      coverage_pct: coveragePct,
+      captured_at: nowSec,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function purgeExpiredRows(
   env: WorkerEnv,
   nowSec: number,
-): Promise<{ deletedObservations: number; deletedBuckets: number }> {
+): Promise<{
+  deletedObservations: number;
+  deletedBuckets: number;
+  deletedHealthBuckets: number;
+}> {
   const obsRes = await env.DB.prepare(
     'DELETE FROM price_observations WHERE expires_at <= ?',
   )
@@ -244,6 +474,19 @@ export async function purgeExpiredRows(
   )
     .bind(nowSec)
     .run();
+
+  let deletedHealthBuckets = 0;
+  try {
+    const healthCutoff = Math.floor((nowSec - HEALTH_RETENTION_SEC) / 3600) * 3600;
+    const healthPurge = await env.DB.prepare(
+      'DELETE FROM adapter_health_buckets WHERE hour_bucket < ?',
+    )
+      .bind(healthCutoff)
+      .run();
+    deletedHealthBuckets = healthPurge.meta?.changes ?? 0;
+  } catch {
+    // Gracefully skip on pre-0004 schemas
+  }
 
   const deletedObservations = obsRes.meta?.changes ?? 0;
   const deletedBuckets = cacheRes.meta?.changes ?? 0;
@@ -265,16 +508,19 @@ export async function purgeExpiredRows(
     // Gracefully skip if running against a pre-0003 schema during migration window
   }
 
-  return { deletedObservations, deletedBuckets };
+  return { deletedObservations, deletedBuckets, deletedHealthBuckets };
 }
 
 export function createWorker(options: WorkerRuntimeOptions = {}) {
   const limiter = options.rateLimiter ?? new EphemeralRateLimiter();
   const getNowSec = options.nowSec ?? (() => Math.floor(Date.now() / 1000));
+  const fetchImpl =
+    options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
 
   // Strictly PII-free aggregate HTTP counters (route class + status code only)
   const metrics: AggregateMetricsSnapshot['byRouteStatus'] = {
     health: {},
+    health_event: {},
     manifest: {},
     parity: {},
     observations: {},
@@ -600,12 +846,101 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
     );
   }
 
+  async function handlePostHealthEvent(
+    request: Request,
+    env: WorkerEnv,
+    nowSec: number,
+  ): Promise<Response> {
+    const corsOrigin = resolveWriteCorsOrigin(request, env);
+    const writeCorsHeaders: Record<string, string> = {
+      'Access-Control-Allow-Origin': corsOrigin,
+      ...(corsOrigin !== '*' ? { Vary: 'Origin' } : {}),
+    };
+
+    const rate = await checkRateLimit(
+      limiter,
+      env.RL_HEALTH,
+      request,
+      'health',
+      HEALTH_LIMIT_PER_HOUR,
+      3600,
+      nowSec,
+      env.RATE_LIMIT_SALT,
+    );
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: 'RATE_LIMITED', message: 'Health event rate limit exceeded.' },
+        429,
+        { ...writeCorsHeaders, 'Retry-After': String(rate.retryAfterSec) },
+      );
+    }
+
+    const contentType = request.headers.get('Content-Type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      return jsonResponse(
+        { error: 'UNSUPPORTED_MEDIA_TYPE', message: 'Content-Type must be application/json.' },
+        415,
+        writeCorsHeaders,
+      );
+    }
+
+    const bodyRead = await readBodyWithinLimit(request, MAX_HEALTH_EVENT_BODY_BYTES);
+    if (!bodyRead.ok) {
+      return jsonResponse(
+        { error: 'PAYLOAD_TOO_LARGE', message: bodyRead.message },
+        413,
+        writeCorsHeaders,
+      );
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = JSON.parse(bodyRead.text);
+    } catch {
+      return jsonResponse(
+        { error: 'INVALID_JSON', message: 'Request body must be valid JSON.' },
+        400,
+        writeCorsHeaders,
+      );
+    }
+
+    const validation = validateHealthEventPayload(rawBody);
+    if (!validation.ok) {
+      return jsonResponse(
+        {
+          error: validation.code,
+          message: validation.message,
+          ...(validation.unknownFields
+            ? { unknown_fields: validation.unknownFields }
+            : {}),
+        },
+        validation.status,
+        writeCorsHeaders,
+      );
+    }
+
+    const evt = validation.value;
+    const hourBucket = Math.floor(nowSec / 3600) * 3600;
+    await env.DB.prepare(
+      `INSERT INTO adapter_health_buckets (
+         hour_bucket, merchant, adapter_version, status, error_code, hit_count
+       ) VALUES (?, ?, ?, ?, ?, 1)
+       ON CONFLICT(hour_bucket, merchant, adapter_version, status, error_code) DO UPDATE SET
+         hit_count = hit_count + 1`,
+    )
+      .bind(hourBucket, evt.merchant, evt.adapter_version, evt.status, evt.error_code)
+      .run();
+
+    return jsonResponse({ accepted: true }, 202, writeCorsHeaders);
+  }
+
   return {
     rateLimiter: limiter,
     getMetricsSnapshot(): AggregateMetricsSnapshot {
       return {
         byRouteStatus: {
           health: { ...metrics.health },
+          health_event: { ...metrics.health_event },
           manifest: { ...metrics.manifest },
           parity: { ...metrics.parity },
           observations: { ...metrics.observations },
@@ -648,15 +983,24 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
           const lastCronAgeSec = lastCronAt > 0 ? Math.max(0, nowSec - lastCronAt) : null;
           const staleAlert =
             lastCronAgeSec !== null && lastCronAgeSec > STALE_CRON_THRESHOLD_SEC;
+          const adapterHealth = await evaluateRollingDrift(env, nowSec);
+          const driftAlerts = adapterHealth.filter((d) => d.drift_alert);
+          const status = staleAlert
+            ? 'stale'
+            : driftAlerts.length > 0
+              ? 'degraded'
+              : 'ok';
 
           response = jsonResponse({
-            status: staleAlert ? 'stale' : 'ok',
+            status,
             d1_ok: check?.ok === 1,
             last_cron_age_sec: lastCronAgeSec,
             last_cron_deleted_obs: healthRow?.last_cron_deleted_obs ?? 0,
             last_cron_deleted_buckets: healthRow?.last_cron_deleted_buckets ?? 0,
             manifest_issued_at: getManifestIssuedAt(env),
             stale_alert: staleAlert,
+            drift_alerts: driftAlerts,
+            adapter_health: adapterHealth,
           });
         } catch {
           response = jsonResponse(
@@ -668,10 +1012,18 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
               last_cron_deleted_buckets: 0,
               manifest_issued_at: getManifestIssuedAt(env),
               stale_alert: true,
+              drift_alerts: [],
+              adapter_health: [],
             },
             500,
           );
         }
+      } else if (
+        request.method === 'POST' &&
+        url.pathname === '/v1/health-event'
+      ) {
+        routeClass = 'health_event';
+        response = await handlePostHealthEvent(request, env, nowSec);
       } else if (
         request.method === 'GET' &&
         url.pathname === '/v1/selectors/manifest.json'
@@ -728,6 +1080,9 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
         ? Math.floor(controller.scheduledTime / 1000)
         : getNowSec();
       await purgeExpiredRows(env, nowSec);
+      await recordDailyCoverageSnapshot(env, nowSec);
+      const drifts = await evaluateRollingDrift(env, nowSec);
+      await sendDriftAlertWebhooks(env, drifts, fetchImpl);
     },
   };
 }

@@ -19,7 +19,7 @@
     return `${(ageSec / 3600).toFixed(1)}h ago`;
   }
 
-  function renderRows(surfaces, manifestMerchants) {
+  function renderRows(surfaces, manifestMerchants, driftByMerchant) {
     const tbody = document.getElementById('surface-rows');
     if (!tbody) return;
     tbody.textContent = '';
@@ -28,7 +28,13 @@
       const tr = document.createElement('tr');
       const liveEntry = manifestMerchants && manifestMerchants[surface.id];
       const isDisabled = liveEntry && liveEntry.enabled === false;
-      const status = isDisabled ? 'DISABLED' : surface.status;
+      const drift = driftByMerchant && driftByMerchant.get(surface.id);
+      const isDrifted = Boolean(drift && drift.drift_alert);
+      const status = isDisabled
+        ? 'DISABLED'
+        : isDrifted
+          ? 'DEGRADED'
+          : surface.status;
 
       const tdName = document.createElement('td');
       tdName.textContent = surface.name;
@@ -48,7 +54,13 @@
       tdDate.textContent = surface.last_calibrated_at;
 
       const tdNotes = document.createElement('td');
-      tdNotes.textContent = surface.notes;
+      if (isDrifted && drift) {
+        tdNotes.textContent = `DRIFT 24h: ${drift.degraded_pct}% degraded (n=${drift.sample_count}, top=${drift.top_error_code}) — ${surface.notes}`;
+      } else if (drift && drift.sample_count > 0) {
+        tdNotes.textContent = `24h telemetry: ${drift.degraded_pct}% degraded (n=${drift.sample_count}) — ${surface.notes}`;
+      } else {
+        tdNotes.textContent = surface.notes;
+      }
 
       tr.append(tdName, tdStatus, tdVersion, tdFixtures, tdDate, tdNotes);
       tbody.appendChild(tr);
@@ -69,6 +81,8 @@
   const apiBase = String(calibration.api_base_url || '').replace(/\/+$/, '');
   let manifestMerchants = null;
   let healthState = 'offline';
+  let driftAlerts = [];
+  const driftByMerchant = new Map();
 
   try {
     const manifestRes = await fetch(`${apiBase}/v1/selectors/manifest.json`, {
@@ -99,10 +113,30 @@
       const isStale =
         Boolean(health.stale_alert) ||
         (typeof age === 'number' && age > STALE_CRON_THRESHOLD_SEC);
-      healthState = !health.d1_ok ? 'error' : isStale ? 'stale' : 'ok';
-      setText('health-status', `${health.status} (d1=${health.d1_ok})`);
+      driftAlerts = Array.isArray(health.drift_alerts) ? health.drift_alerts : [];
+      if (Array.isArray(health.adapter_health)) {
+        for (const item of health.adapter_health) {
+          if (item && item.merchant) driftByMerchant.set(item.merchant, item);
+        }
+      }
+      healthState = !health.d1_ok
+        ? 'error'
+        : driftAlerts.length > 0
+          ? 'degraded'
+          : isStale
+            ? 'stale'
+            : 'ok';
+      const driftSummary =
+        driftAlerts.length > 0 ? ` · drift=${driftAlerts.length}` : '';
+      setText(
+        'health-status',
+        `${health.status} (d1=${health.d1_ok}${driftSummary})`,
+      );
       setText('cron-age', `${formatAge(age)}${isStale ? ' (STALE)' : ''}`);
-      if (health.manifest_issued_at && document.getElementById('manifest-issued')?.textContent === 'Offline snapshot') {
+      if (
+        health.manifest_issued_at &&
+        document.getElementById('manifest-issued')?.textContent === 'Offline snapshot'
+      ) {
         setText('manifest-issued', health.manifest_issued_at);
       }
     } else {
@@ -116,14 +150,17 @@
   }
 
   const surfaces = Array.isArray(calibration.surfaces) ? calibration.surfaces : [];
-  renderRows(surfaces, manifestMerchants);
+  renderRows(surfaces, manifestMerchants, driftByMerchant);
 
   const overall = document.getElementById('overall-badge');
   const anyDisabled = surfaces.some(
-    (s) => manifestMerchants && manifestMerchants[s.id] && manifestMerchants[s.id].enabled === false,
+    (s) =>
+      manifestMerchants &&
+      manifestMerchants[s.id] &&
+      manifestMerchants[s.id].enabled === false,
   );
-  if (healthState === 'error') {
-    setBadge(overall, 'DEGRADED', 'error');
+  if (healthState === 'error' || healthState === 'degraded') {
+    setBadge(overall, driftAlerts.length > 0 ? 'DRIFT ALERT' : 'DEGRADED', 'error');
   } else if (healthState === 'stale' || anyDisabled) {
     setBadge(overall, 'ATTENTION', 'stale');
   } else if (healthState === 'ok') {

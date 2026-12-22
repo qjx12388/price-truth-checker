@@ -327,3 +327,44 @@ export interface SavedPromoPromiseRecord {
   capturedAtIso: string;
   expiresAtMs: number;
 }
+
+export const HEALTH_EVENT_STATUSES = ['OK', 'PARTIAL', 'DEGRADED'] as const;
+export type HealthEventStatus = (typeof HEALTH_EVENT_STATUSES)[number];
+
+export const HEALTH_ERROR_CODES = [
+  'none',
+  'missing_base',
+  'missing_total',
+  'selector_timeout',
+  'circuit_breaker_open',
+  'adapter_exception',
+  'partial_fees',
+] as const;
+export type HealthErrorCode = (typeof HEALTH_ERROR_CODES)[number];
+
+export interface HealthEventPayload {
+  merchant: MerchantId;
+  adapter_version: string;
+  status: HealthEventStatus;
+  error_code: HealthErrorCode;
+}
+
+export interface MerchantDriftStatus {
+  merchant: MerchantId;
+  adapter_version: string;
+  sample_count: number;
+  degraded_count: number;
+  ok_count: number;
+  circuit_breaker_count: number;
+  degraded_pct: number;
+  top_error_code: HealthErrorCode;
+  drift_alert: boolean;
+}
+
+export interface DailyCoverageSnapshot {
+  day: string;
+  total_active_keys: number;
+  top500_keys_n_ge_2: number;
+  coverage_pct: number;
+  captured_at: number;
+}

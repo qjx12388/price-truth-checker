@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildProofCardData,
+  PROOF_CARD_PRESETS,
   renderProofCardMarkdown,
   sha256Hex,
 } from '@price-truth-checker/shared';
 import {
   DEFAULT_PARITY_SETTINGS,
+  HEALTH_DEDUPE_WINDOW_MS,
+  mapSelectorErrorsToHealthCode,
   openCleanCompareWindow,
   ParityClient,
 } from '../src/parity-client.js';
@@ -81,6 +84,70 @@ describe('extension/parity-client — zero-byte opt-out & incognito fallback', (
       fallback: 'copy_clean_url',
       cleanUrl: 'https://item.jd.com/10008899.html',
     });
+  });
+
+  it('keeps shareAdapterHealth OFF by default (0 bytes) and deduplicates 6h per (merchant, status)', async () => {
+    const mockFetch = vi.fn<typeof fetch>();
+    const client = new ParityClient(mockFetch);
+
+    expect(DEFAULT_PARITY_SETTINGS.shareAdapterHealth).toBe(false);
+    const evt = {
+      merchant: 'jd' as const,
+      adapter_version: '0.3.0',
+      status: 'DEGRADED' as const,
+      error_code: mapSelectorErrorsToHealthCode('DEGRADED', ['missing_total']),
+    };
+
+    // Default OFF: strictly 0 bytes
+    expect(await client.submitHealthEvent(evt, DEFAULT_PARITY_SETTINGS, 1_000)).toEqual({
+      sent: false,
+      reason: 'opted_out',
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    const optedInHealth = {
+      ...DEFAULT_PARITY_SETTINGS,
+      shareAdapterHealth: true,
+    };
+    mockFetch.mockImplementation(
+      async () => new Response(JSON.stringify({ accepted: true }), { status: 202 }),
+    );
+    expect(await client.submitHealthEvent(evt, optedInHealth, 1_000)).toEqual({
+      sent: true,
+      accepted: true,
+      status: 202,
+    });
+    // Deduped within 6h window
+    expect(
+      await client.submitHealthEvent(evt, optedInHealth, 1_000 + 60_000),
+    ).toEqual({
+      sent: false,
+      reason: 'deduped',
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const init = mockFetch.mock.calls[0]?.[1];
+    expect(init?.credentials).toBe('omit');
+    expect(init?.referrerPolicy).toBe('no-referrer');
+    expect(Object.keys(JSON.parse(String(init?.body))).sort()).toEqual([
+      'adapter_version',
+      'error_code',
+      'merchant',
+      'status',
+    ]);
+
+    // After 6h window elapses, sends again
+    expect(
+      await client.submitHealthEvent(evt, optedInHealth, 1_000 + HEALTH_DEDUPE_WINDOW_MS),
+    ).toEqual({
+      sent: true,
+      accepted: true,
+      status: 202,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(PROOF_CARD_PRESETS.landscape.width).toBe(1200);
+    expect(PROOF_CARD_PRESETS.landscape.height).toBe(675);
+    expect(PROOF_CARD_PRESETS.portrait.width).toBe(1080);
+    expect(PROOF_CARD_PRESETS.portrait.height).toBe(1350);
   });
 });
 

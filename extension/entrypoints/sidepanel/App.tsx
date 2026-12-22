@@ -10,6 +10,7 @@ import {
   type LocaleCode,
   type ParityResponse,
   type PriceObservation,
+  type ProofCardLayout,
   type ProofCardRedactions,
 } from '@price-truth-checker/shared';
 import type { RunResult } from '../../src/adapters/registry.js';
@@ -227,7 +228,7 @@ export function App() {
       regionBucket: settings.regionBucket,
       currency: primary.allInPrice.currency,
       parityKeyPrefix: parityKey.slice(0, 12),
-      extensionVersion: '0.2.0',
+      extensionVersion: '0.5.0',
       capturedAtIso: new Date().toISOString(),
       sourceKind: hasSlots ? 'local_guest_snapshot' : 'drip_fee_xray',
       baseline: baselineCol,
@@ -239,17 +240,17 @@ export function App() {
     });
   };
 
-  const handleExportPng = async () => {
+  const handleExportPng = async (layout: ProofCardLayout = 'landscape') => {
     const card = await buildCurrentProofCard();
     if (!card) return;
-    const { bytes } = await renderProofCardPng(card, 'landscape');
+    const { bytes } = await renderProofCardPng(card, layout);
     const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
       type: 'image/png',
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `price-truth-${card.merchant}-${Date.now()}.png`;
+    a.download = `price-truth-${card.merchant}-${layout}-${Date.now()}.png`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -664,6 +665,19 @@ export function App() {
           />
           <span>{t(locale, 'communityShareToggle')}</span>
         </label>
+        <label class="check-row">
+          <input
+            type="checkbox"
+            checked={settings.shareAdapterHealth}
+            onChange={(e) =>
+              updateSettings({
+                shareAdapterHealth: (e.currentTarget as HTMLInputElement).checked,
+              })
+            }
+          />
+          <span>{t(locale, 'healthOptInToggle')}</span>
+        </label>
+        <p class="muted">{t(locale, 'healthOptInDesc')}</p>
         <p class="muted">
           {confidenceLabel}
           {parity && parity.max_delta_pct > 0 ? ` · Δ ${parity.max_delta_pct}%` : ''}
@@ -730,9 +744,15 @@ export function App() {
             <button
               type="button"
               class="primary"
-              onClick={() => void handleExportPng()}
+              onClick={() => void handleExportPng('landscape')}
             >
               {t(locale, 'btnExportPng')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportPng('portrait')}
+            >
+              {t(locale, 'btnExportPortraitPng')}
             </button>
             <button type="button" onClick={() => void handleCopyMarkdown()}>
               {t(locale, 'btnCopyMarkdown')}

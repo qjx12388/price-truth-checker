@@ -67,6 +67,8 @@
   "communityOptInDesc": { "message": "Off by default (0 network bytes). Opting in sends only coarse, PII-free price tuples purged after 24 hours.", "description": "Opt-in description" },
   "communityOptInToggle": { "message": "Enable community lookup", "description": "Toggle community lookup" },
   "communityShareToggle": { "message": "Also contribute anonymous price points", "description": "Toggle observation upload" },
+  "healthOptInToggle": { "message": "Share anonymous adapter health status (4 fields, no prices)", "description": "Independent opt-in toggle for 4-field adapter health counters" },
+  "healthOptInDesc": { "message": "Off by default (0 bytes). Sends only merchant, adapter_version, status, and allow-listed error_code (deduped 6h) to detect site breakages.", "description": "Description of adapter health counter opt-in" },
   "confidenceNone": { "message": "No community baseline yet", "description": "Confidence NONE" },
   "confidenceUnconfirmed": { "message": "Unconfirmed (1 report)", "description": "Confidence UNCONFIRMED" },
   "confidenceLow": { "message": "Low confidence (2–4 reports)", "description": "Confidence LOW" },
@@ -77,7 +79,8 @@
   "redactDateRoute": { "message": "Mask dates & route", "description": "Redact date/route checkbox" },
   "redactStore": { "message": "Mask store / title", "description": "Redact store checkbox" },
   "redactRegion": { "message": "Mask region bucket", "description": "Redact region checkbox" },
-  "btnExportPng": { "message": "Export PNG Proof Card", "description": "Download PNG button" },
+  "btnExportPng": { "message": "Export Landscape PNG (1200×675)", "description": "Download landscape PNG button" },
+  "btnExportPortraitPng": { "message": "Export Portrait PNG (1080×1350)", "description": "Download portrait PNG button" },
   "btnCopyMarkdown": { "message": "Copy Markdown / Dispute Template", "description": "Copy markdown button" },
   "copiedConfirm": { "message": "Copied to clipboard", "description": "Copied feedback" },
   "footerPrivacyNote": { "message": "Zero popups · Zero affiliates · Local-first read-only parsing", "description": "Footer trust note" }

@@ -15,6 +15,7 @@ import {
 } from '../src/manifest-client.js';
 import {
   DEFAULT_PARITY_SETTINGS,
+  mapSelectorErrorsToHealthCode,
   ParityClient,
   type ParitySettings,
 } from '../src/parity-client.js';
@@ -197,17 +198,46 @@ export default defineBackground(() => {
       const result = message.payload as RunResult | undefined;
       if (typeof tabId === 'number' && result) {
         void saveTabState(tabId, result).then(() => updateBadge(tabId, result));
-        // Opt-in community submit (STRICT 0 bytes when communityOptIn or shareObservations is false)
+        // Opt-in community submit + independent opt-in anonymous adapter health counter
+        // (STRICT 0 outbound bytes when communityOptIn and shareAdapterHealth are both false)
         const primary = result.observations[0];
-        if (primary && result.status === 'OK') {
+        if (result.merchant && result.status !== 'UNSUPPORTED') {
           void getSettings().then(async (settings) => {
-            if (!settings.communityOptIn || !settings.shareObservations) return;
-            const built = await buildObservationPayload(
-              primary,
-              settings.regionBucket,
-            );
-            if (!built) return;
-            await parityClient.submit(built.payload, settings);
+            if (
+              primary &&
+              result.status === 'OK' &&
+              settings.communityOptIn &&
+              settings.shareObservations
+            ) {
+              const built = await buildObservationPayload(
+                primary,
+                settings.regionBucket,
+              );
+              if (built) {
+                await parityClient.submit(built.payload, settings);
+              }
+            }
+
+            if (
+              settings.shareAdapterHealth &&
+              (result.status === 'OK' ||
+                result.status === 'PARTIAL' ||
+                result.status === 'DEGRADED')
+            ) {
+              const adapterVersion = primary?.adapterVersion ?? '0.3.0';
+              await parityClient.submitHealthEvent(
+                {
+                  merchant: result.merchant!,
+                  adapter_version: adapterVersion,
+                  status: result.status,
+                  error_code: mapSelectorErrorsToHealthCode(
+                    result.status,
+                    result.errors,
+                  ),
+                },
+                settings,
+              );
+            }
           });
         }
       }

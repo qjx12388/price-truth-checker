@@ -3,15 +3,21 @@ import path from 'node:path';
 import {
   exportB2bAuditCsv,
   parseB2bBaselines,
-  parseB2bBookings,
   runB2bAudit,
+  type B2bAuditReport,
 } from './b2b-audit.js';
+import {
+  normalizeB2bBookings,
+  type B2bProvider,
+} from './b2b-connectors/index.js';
+import { formatMoneyMinor } from './money.js';
 
 interface CliArgs {
   input: string;
   baseline?: string;
   outDir: string;
   format: 'both' | 'json' | 'csv';
+  provider: B2bProvider;
 }
 
 function parseArgs(argv: readonly string[]): CliArgs {
@@ -19,6 +25,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
   let baseline: string | undefined;
   let outDir = './b2b-audit-out';
   let format: 'both' | 'json' | 'csv' = 'both';
+  let provider: B2bProvider = 'auto';
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -37,24 +44,67 @@ function parseArgs(argv: readonly string[]): CliArgs {
         format = next;
       }
       i += 1;
+    } else if (arg === '--provider' && next) {
+      if (
+        next === 'concur' ||
+        next === 'navan' ||
+        next === 'generic' ||
+        next === 'auto'
+      ) {
+        provider = next;
+      } else {
+        throw new Error(`Unsupported --provider value: ${next}`);
+      }
+      i += 1;
     }
   }
   if (!input) {
     throw new Error(
-      'Usage: b2b-audit --input <bookings.csv|json> [--baseline <fares.csv|json>] [--out-dir <dir>] [--format both|json|csv]',
+      'Usage: b2b-audit [--provider concur|navan|generic|auto] --input <bookings.csv|json> [--baseline <fares.csv|json>] [--out-dir <dir>] [--format both|json|csv]',
     );
   }
-  return { input, baseline, outDir, format };
+  return { input, baseline, outDir, format, provider };
+}
+
+export function formatExecutiveLeakageSummary(report: B2bAuditReport): string {
+  const lines: string[] = [
+    '=== Executive Leakage Summary (Anonymized) ===',
+    `source_format: ${report.source_format ?? 'generic'}`,
+    `pii_fields_stripped: ${report.pii_fields_stripped}`,
+    `stripped_pii_columns: ${(report.stripped_pii_columns ?? []).join(', ') || 'none'}`,
+    `records_audited: ${report.record_count} (skipped_unmatched: ${report.skipped_unmatched_count})`,
+  ];
+
+  for (const tot of report.totals_by_currency) {
+    lines.push(
+      `[${tot.currency}] total_booked: ${formatMoneyMinor(tot.total_booked_minor, tot.currency)} | total_baseline: ${formatMoneyMinor(tot.total_baseline_minor, tot.currency)} | net_leakage: ${formatMoneyMinor(tot.net_leakage_minor, tot.currency)} | overpaid_rate_pct: ${tot.overpaid_rate_pct}`,
+    );
+  }
+
+  const topMerchants = [...report.summaries]
+    .sort((a, b) => b.net_leakage_minor - a.net_leakage_minor)
+    .slice(0, 5)
+    .map(
+      (m) =>
+        `${m.merchant}(${m.currency}): ${formatMoneyMinor(m.net_leakage_minor, m.currency)} [${m.overpaid_rate_pct}]`,
+    );
+  lines.push(`top_merchants: ${topMerchants.join('; ') || 'none'}`);
+  return lines.join('\n') + '\n';
 }
 
 function main(): void {
   const args = parseArgs(process.argv.slice(2));
   const bookingText = fs.readFileSync(path.resolve(args.input), 'utf8');
-  const bookings = parseB2bBookings(bookingText);
+  const normalized = normalizeB2bBookings(bookingText, args.provider);
   const baselines = args.baseline
     ? parseB2bBaselines(fs.readFileSync(path.resolve(args.baseline), 'utf8'))
     : [];
-  const report = runB2bAudit(bookings, baselines);
+  const baseReport = runB2bAudit(normalized.bookings, baselines);
+  const report: B2bAuditReport = {
+    ...baseReport,
+    source_format: normalized.sourceFormat,
+    stripped_pii_columns: normalized.strippedPiiColumns,
+  };
 
   const outDir = path.resolve(args.outDir);
   fs.mkdirSync(outDir, { recursive: true });
@@ -72,8 +122,9 @@ function main(): void {
   }
 
   process.stdout.write(
-    `b2b-audit: processed ${report.record_count} records (${report.skipped_unmatched_count} unmatched skipped) -> ${written.join(', ')}\n`,
+    `b2b-audit: processed ${report.record_count} records (${report.skipped_unmatched_count} unmatched skipped, ${normalized.skippedRows} malformed skipped) -> ${written.join(', ')}\n`,
   );
+  process.stdout.write(formatExecutiveLeakageSummary(report));
 }
 
 main();

@@ -1,7 +1,12 @@
 import {
+  HEALTH_ERROR_CODES,
+  HEALTH_EVENT_STATUSES,
   MERCHANT_IDS,
   PROMO_FLAGS,
   TIER_FLAGS,
+  type HealthErrorCode,
+  type HealthEventPayload,
+  type HealthEventStatus,
   type MerchantId,
   type ObservationPayload,
   type PromoFlag,
@@ -250,6 +255,114 @@ export function validateObservationPayload(raw: unknown): ValidationResult {
       discount_minor: discountMinor,
       all_in_price_minor: allInMinor,
       adapter_version: adapterVersion,
+    },
+  };
+}
+
+export const HEALTH_EVENT_ALLOW_LIST = [
+  'merchant',
+  'adapter_version',
+  'status',
+  'error_code',
+] as const;
+
+const HEALTH_ALLOW_SET = new Set<string>(HEALTH_EVENT_ALLOW_LIST);
+const HEALTH_STATUS_SET = new Set<string>(HEALTH_EVENT_STATUSES);
+const HEALTH_ERROR_SET = new Set<string>(HEALTH_ERROR_CODES);
+
+export type HealthEventValidationResult =
+  | { ok: true; value: HealthEventPayload }
+  | {
+      ok: false;
+      status: 400;
+      code: 'INVALID_JSON' | 'UNKNOWN_FIELD' | 'MISSING_FIELD' | 'INVALID_FIELD';
+      message: string;
+      unknownFields?: string[];
+    };
+
+/**
+ * Strict 4-field allow-list validator for opt-in anonymous adapter health events.
+ * Rejects any URL, parity_key, selector, user-agent, or unknown field with 400.
+ */
+export function validateHealthEventPayload(
+  raw: unknown,
+): HealthEventValidationResult {
+  if (!isPlainObject(raw)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_JSON',
+      message: 'Payload must be a plain JSON object.',
+    };
+  }
+
+  const unknownFields = Object.keys(raw).filter((k) => !HEALTH_ALLOW_SET.has(k));
+  if (unknownFields.length > 0) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'UNKNOWN_FIELD',
+      message: `Disallowed fields rejected: ${unknownFields.join(', ')}`,
+      unknownFields,
+    };
+  }
+
+  for (const required of HEALTH_EVENT_ALLOW_LIST) {
+    if (!(required in raw) || raw[required] === undefined) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'MISSING_FIELD',
+        message: `Missing required field: ${required}`,
+      };
+    }
+  }
+
+  const merchant = raw['merchant'];
+  const adapterVersion = raw['adapter_version'];
+  const status = raw['status'];
+  const errorCode = raw['error_code'];
+
+  if (typeof merchant !== 'string' || !MERCHANT_SET.has(merchant)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_FIELD',
+      message: 'merchant must be one of the supported merchants.',
+    };
+  }
+  if (typeof adapterVersion !== 'string' || !SEMVER_RE.test(adapterVersion)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_FIELD',
+      message: 'adapter_version must be a semver string.',
+    };
+  }
+  if (typeof status !== 'string' || !HEALTH_STATUS_SET.has(status)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_FIELD',
+      message: 'status must be OK, PARTIAL, or DEGRADED.',
+    };
+  }
+  if (typeof errorCode !== 'string' || !HEALTH_ERROR_SET.has(errorCode)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'INVALID_FIELD',
+      message: 'error_code must be an allow-listed error enum.',
+    };
+  }
+
+  return {
+    ok: true,
+    value: {
+      merchant: merchant as MerchantId,
+      adapter_version: adapterVersion,
+      status: status as HealthEventStatus,
+      error_code: errorCode as HealthErrorCode,
     },
   };
 }

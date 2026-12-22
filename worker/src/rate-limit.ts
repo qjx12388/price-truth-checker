@@ -35,7 +35,7 @@ export class EphemeralRateLimiter {
 
   async deriveEphemeralKey(
     request: Request,
-    scope: 'read' | 'write',
+    scope: 'read' | 'write' | 'health',
     nowSec: number,
     customSalt?: string,
   ): Promise<string> {

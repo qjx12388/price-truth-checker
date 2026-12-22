@@ -53,6 +53,14 @@ namespace_id = "1002"
 limit = 20
 period = 60
 
+[[env.staging.ratelimits]]
+name = "RL_HEALTH"
+namespace_id = "1003"
+
+[env.staging.ratelimits.simple]
+limit = 10
+period = 60
+
 [env.staging.triggers]
 crons = ["0 * * * *"]
 
@@ -80,6 +88,14 @@ namespace_id = "2002"
 
 [env.production.ratelimits.simple]
 limit = 20
+period = 60
+
+[[env.production.ratelimits]]
+name = "RL_HEALTH"
+namespace_id = "2003"
+
+[env.production.ratelimits.simple]
+limit = 10
 period = 60
 
 [env.production.triggers]

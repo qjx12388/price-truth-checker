@@ -3,6 +3,34 @@ import type { ProofCardData } from './types.js';
 
 export type ProofCardLayout = 'landscape' | 'portrait';
 
+export interface ProofCardPreset {
+  layout: ProofCardLayout;
+  width: number;
+  height: number;
+  labelEn: string;
+  labelZh: string;
+  channels: string;
+}
+
+export const PROOF_CARD_PRESETS: Record<ProofCardLayout, ProofCardPreset> = {
+  landscape: {
+    layout: 'landscape',
+    width: 1200,
+    height: 675,
+    labelEn: 'Landscape (1200×675)',
+    labelZh: '横版 (1200×675)',
+    channels: 'HN / Reddit / X / V2EX',
+  },
+  portrait: {
+    layout: 'portrait',
+    width: 1080,
+    height: 1350,
+    labelEn: 'Portrait (1080×1350)',
+    labelZh: '竖版 (1080×1350)',
+    channels: 'Xiaohongshu / Mobile',
+  },
+};
+
 export interface ProofDrawOp {
   text: string;
   x: number;
@@ -24,9 +52,8 @@ export function getLayoutDimensions(layout: ProofCardLayout): {
   width: number;
   height: number;
 } {
-  return layout === 'portrait'
-    ? { width: 1080, height: 1350 }
-    : { width: 1200, height: 675 };
+  const preset = PROOF_CARD_PRESETS[layout];
+  return { width: preset.width, height: preset.height };
 }
 
 /**

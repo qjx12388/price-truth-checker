@@ -96,6 +96,8 @@ describe('worker — offline SQLite D1 integration tests', () => {
       .prepare("SELECT name FROM sqlite_master WHERE type='table'")
       .all() as Array<{ name: string }>;
     expect(tables.map((t) => t.name).sort()).toEqual([
+      'adapter_health_buckets',
+      'daily_coverage_snapshots',
       'parity_bucket_cache',
       'price_observations',
       'system_health',

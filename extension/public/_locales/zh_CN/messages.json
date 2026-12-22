@@ -67,6 +67,8 @@
   "communityOptInDesc": { "message": "默认关闭（0 字节外发）。开启后仅传输脱敏粗粒度价格元组，24 小时自动清除。", "description": "Opt-in description" },
   "communityOptInToggle": { "message": "开启社区基线查询", "description": "Toggle community lookup" },
   "communityShareToggle": { "message": "同时匿名贡献价格观测点", "description": "Toggle observation upload" },
+  "healthOptInToggle": { "message": "匿名分享适配器健康状态（仅 4 字段，不含价格）", "description": "Independent opt-in toggle for 4-field adapter health counters" },
+  "healthOptInDesc": { "message": "默认关闭（0 字节）。仅发送商户、适配器版本、状态与枚举错误码（6 小时去重），用于快速发现页面改版。", "description": "Description of adapter health counter opt-in" },
   "confidenceNone": { "message": "暂无社区基线", "description": "Confidence NONE" },
   "confidenceUnconfirmed": { "message": "待确认（1 条记录）", "description": "Confidence UNCONFIRMED" },
   "confidenceLow": { "message": "较低置信度（2–4 条）", "description": "Confidence LOW" },
@@ -77,7 +79,8 @@
   "redactDateRoute": { "message": "脱敏日期与航线", "description": "Redact date/route checkbox" },
   "redactStore": { "message": "脱敏商户 / 标题", "description": "Redact store checkbox" },
   "redactRegion": { "message": "脱敏区域桶", "description": "Redact region checkbox" },
-  "btnExportPng": { "message": "导出 PNG 核查卡", "description": "Download PNG button" },
+  "btnExportPng": { "message": "导出横版 PNG (1200×675)", "description": "Download landscape PNG button" },
+  "btnExportPortraitPng": { "message": "导出竖版 PNG (1080×1350)", "description": "Download portrait PNG button" },
   "btnCopyMarkdown": { "message": "复制 Markdown / 12315 模板", "description": "Copy markdown button" },
   "copiedConfirm": { "message": "已复制到剪贴板", "description": "Copied feedback" },
   "footerPrivacyNote": { "message": "零弹窗 · 零返佣 · 本地优先只读解析", "description": "Footer trust note" }

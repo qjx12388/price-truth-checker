@@ -11,6 +11,7 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const MAX_MV3_BYTES = 2.5 * 1024 * 1024; // 2.5 MB cap
+const TARGET_EXTENSION_BYTES = 300 * 1024; // 300 KiB target (zero OCR WASM in extension)
 const MAX_STATUS_BYTES = 25 * 1024; // 25 KiB cap
 
 interface CheckRow {
@@ -241,12 +242,43 @@ function checkCompanionSwPrecache(): void {
     (f) => `./${path.relative(distDir, f).replace(/\\/g, '/')}`,
   );
   const allAssetsListed = assets.length > 0 && assets.every((a) => sw.includes(a));
-  const hasHashedCacheName = /CACHE_NAME = 'price-truth-companion-v0\.3\.0-[a-f0-9]{8}'/.test(sw);
-  const hasStrictCsp = headers.includes("connect-src 'none'");
+  const hasHashedCacheName = /CACHE_NAME = 'price-truth-companion-v0\.5\.0-[a-f0-9]{8}'/.test(sw);
+  const hasSameOriginCsp =
+    headers.includes("connect-src 'self'") &&
+    headers.includes("worker-src 'self'") &&
+    !/connect-src[^;]*https?:/i.test(headers);
+  const ocrPlistExists = fs.existsSync(
+    path.join(ROOT, 'companion/shortcut/Check-Price-Truth-OCR.plist'),
+  );
   record(
-    'companion-offline-csp',
-    allAssetsListed && hasHashedCacheName && hasStrictCsp,
-    `assets=${assets.length}, hashedCache=${hasHashedCacheName}, cspConnectNone=${hasStrictCsp}`,
+    'companion-offline-csp-ocr',
+    allAssetsListed && hasHashedCacheName && hasSameOriginCsp && ocrPlistExists,
+    `assets=${assets.length}, hashedCache=${hasHashedCacheName}, cspConnectSelf=${hasSameOriginCsp}, ocrPlist=${ocrPlistExists}`,
+  );
+}
+
+function checkNoOcrWasmInExtension(): void {
+  const dirs = [
+    path.join(ROOT, 'extension/.output/chrome-mv3'),
+    path.join(ROOT, 'extension/.output/firefox-mv3'),
+  ];
+  const badFiles: string[] = [];
+  for (const dir of dirs) {
+    for (const file of collectFiles(dir, /\.(wasm|traineddata|gz)$/i)) {
+      badFiles.push(path.relative(ROOT, file));
+    }
+  }
+  const chromeBytes = getDirBytes(dirs[0]!);
+  const firefoxBytes = getDirBytes(dirs[1]!);
+  const underTarget =
+    chromeBytes > 0 &&
+    chromeBytes <= TARGET_EXTENSION_BYTES &&
+    firefoxBytes > 0 &&
+    firefoxBytes <= TARGET_EXTENSION_BYTES;
+  record(
+    'extension-no-ocr-wasm',
+    badFiles.length === 0 && underTarget,
+    `wasmHits=${badFiles.length}, chrome=${(chromeBytes / 1024).toFixed(1)}KiB, firefox=${(firefoxBytes / 1024).toFixed(1)}KiB (target <=300KiB)`,
   );
 }
 
@@ -310,10 +342,11 @@ async function main(): Promise<void> {
   checkLocaleParity();
   checkFixturesPii();
   checkCompanionSwPrecache();
+  checkNoOcrWasmInExtension();
   await runManifestCryptoDrill();
 
   const failed = results.filter((r) => !r.ok);
-  console.log('\n=== v0.3 Release Check Summary ===');
+  console.log('\n=== v0.5 Release Check Summary ===');
   console.log(`Passed: ${results.length - failed.length}/${results.length}`);
   if (failed.length > 0) {
     for (const f of failed) {
