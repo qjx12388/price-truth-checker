@@ -29,7 +29,7 @@ function normalizeTripType(raw: string | null): 'one_way' | 'round_trip' {
 
 function normalizeBaggage(raw: string | null): 'with_bag' | 'no_bag' | 'unknown' {
   if (!raw) return 'unknown';
-  if (/(?:无托运|no[_\s-]?bag|0kg|不含托运)/i.test(raw)) return 'no_bag';
+  if (/(?:无托运|no[_\s-]?bag|(?<!\d)0\s*kg\b|不含托运)/i.test(raw)) return 'no_bag';
   if (/(?:含托运|托运|with[_\s-]?bag|\d+\s*kg|\d+\s*pc)/i.test(raw)) {
     return 'with_bag';
   }
@@ -38,15 +38,25 @@ function normalizeBaggage(raw: string | null): 'with_bag' | 'no_bag' | 'unknown'
 
 function isCheckboxChecked(el: Element, checkboxSelector: string): boolean {
   const input = safeQuery(el, checkboxSelector);
-  if (!input) return el.getAttribute('aria-checked') === 'true';
-  if (input.getAttribute('aria-checked') === 'true') return true;
+  if (!input) {
+    return (
+      el.getAttribute('aria-checked') === 'true' ||
+      el.getAttribute('data-state') === 'checked'
+    );
+  }
+  if (
+    input.getAttribute('aria-checked') === 'true' ||
+    input.getAttribute('data-state') === 'checked'
+  ) {
+    return true;
+  }
   if (input.hasAttribute('checked')) return true;
   return 'checked' in input && Boolean((input as HTMLInputElement).checked);
 }
 
 export const ctripAdapter: SurfaceAdapter = {
   id: 'ctrip',
-  version: '0.1.0',
+  version: '0.3.0',
   urlPatterns: CTRIP_PATTERNS,
 
   matches(url: URL): boolean {

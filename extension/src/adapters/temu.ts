@@ -28,7 +28,8 @@ function extractTemuGoodsId(url: URL, root: Document | Element, sel: string): st
   const pathMatch = url.pathname.match(/-g-(\d+)\.html/i);
   if (pathMatch?.[1]) return pathMatch[1];
   const el = safeQuery(root, sel);
-  const attr = el?.getAttribute('data-goods-id');
+  const attr =
+    el?.getAttribute('data-goods-id') ?? el?.getAttribute('data-item-id');
   if (attr && /^\d+$/.test(attr)) return attr;
   return /checkout/i.test(url.pathname) ? 'checkout' : /cart/i.test(url.pathname) ? 'cart' : '';
 }
@@ -67,7 +68,7 @@ function extractGiftCount(
 
 export const temuAdapter: SurfaceAdapter = {
   id: 'temu',
-  version: '0.2.0',
+  version: '0.3.0',
   urlPatterns: TEMU_PATTERNS,
 
   matches(url: URL): boolean {

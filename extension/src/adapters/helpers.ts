@@ -5,16 +5,62 @@ import type {
   PriceObservation,
 } from '@price-truth-checker/shared';
 
+/**
+ * Split a comma-separated CSS fallback chain while respecting quotes and parentheses.
+ */
+function splitSelectorChain(selector: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector[i]!;
+    if (quote) {
+      current += ch;
+      if (ch === quote && selector[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '(') parenDepth += 1;
+    else if (ch === ')' && parenDepth > 0) parenDepth -= 1;
+    else if (ch === '[') bracketDepth += 1;
+    else if (ch === ']' && bracketDepth > 0) bracketDepth -= 1;
+    else if (ch === ',' && parenDepth === 0 && bracketDepth === 0) {
+      const trimmed = current.trim();
+      if (trimmed) parts.push(trimmed);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  const tail = current.trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+/**
+ * Execute an ordered selector fallback chain: returns the first match from the
+ * highest-priority selector that matches (not merely earliest in DOM order).
+ */
 export function safeQuery(
   root: Document | Element,
   selector: string | undefined,
 ): Element | null {
   if (!selector) return null;
-  try {
-    return root.querySelector(selector);
-  } catch {
-    return null;
+  for (const candidate of splitSelectorChain(selector)) {
+    try {
+      const match = root.querySelector(candidate);
+      if (match) return match;
+    } catch {
+      // Skip invalid candidate and continue fallback chain
+    }
   }
+  return null;
 }
 
 export function safeQueryAll(
@@ -22,11 +68,15 @@ export function safeQueryAll(
   selector: string | undefined,
 ): Element[] {
   if (!selector) return [];
-  try {
-    return Array.from(root.querySelectorAll(selector));
-  } catch {
-    return [];
+  for (const candidate of splitSelectorChain(selector)) {
+    try {
+      const matches = Array.from(root.querySelectorAll(candidate));
+      if (matches.length > 0) return matches;
+    } catch {
+      // Skip invalid candidate and continue fallback chain
+    }
   }
+  return [];
 }
 
 export function readText(

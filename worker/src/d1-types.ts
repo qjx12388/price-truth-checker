@@ -22,6 +22,14 @@ export interface D1Database {
   exec(query: string): Promise<unknown>;
 }
 
+export interface RateLimitOutcome {
+  success: boolean;
+}
+
+export interface RateLimitBindingLike {
+  limit(options: { key: string }): Promise<RateLimitOutcome>;
+}
+
 export interface ScheduledControllerLike {
   scheduledTime?: number;
   cron?: string;
@@ -33,6 +41,10 @@ export interface ExecutionContextLike {
 
 export interface WorkerEnv {
   DB: D1Database;
+  RL_READ?: RateLimitBindingLike;
+  RL_WRITE?: RateLimitBindingLike;
   SELECTOR_MANIFEST_JSON?: string;
   RATE_LIMIT_SALT?: string;
+  ALLOWED_WRITE_ORIGINS?: string;
+  ENVIRONMENT?: string;
 }

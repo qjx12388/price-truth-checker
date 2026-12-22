@@ -1,4 +1,4 @@
-const CACHE_NAME = 'price-truth-companion-v0.2.0';
+const CACHE_NAME = 'price-truth-companion-v0.3.0-dev';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

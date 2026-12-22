@@ -27,7 +27,7 @@ function extractEventId(url: URL): string {
 
 export const ticketmasterAdapter: SurfaceAdapter = {
   id: 'ticketmaster',
-  version: '0.1.0',
+  version: '0.3.0',
   urlPatterns: TM_PATTERNS,
 
   matches(url: URL): boolean {

@@ -46,7 +46,7 @@ function extractRoomId(pathOrHref: string): string {
 
 export const airbnbAdapter: SurfaceAdapter = {
   id: 'airbnb',
-  version: '0.1.0',
+  version: '0.3.0',
   urlPatterns: AIRBNB_PATTERNS,
 
   matches(url: URL): boolean {
@@ -76,8 +76,11 @@ export const airbnbAdapter: SurfaceAdapter = {
       const scope = safeQuery(root, sel['roomRoot']) ?? root;
       const roomId = extractRoomId(url.pathname);
       const title = readText(root, sel['roomTitle']) ?? `Airbnb #${roomId || 'listing'}`;
+      const toggleEl = safeQuery(root, sel['totalBeforeTaxesToggle']);
       const nativeTotalBeforeTaxes = Boolean(
-        safeQuery(root, sel['totalBeforeTaxesToggle']),
+        toggleEl &&
+          toggleEl.getAttribute('aria-checked') !== 'false' &&
+          toggleEl.getAttribute('aria-pressed') !== 'false',
       );
 
       const subtotal = readMoney(scope, sel['subtotal'], fallbackCurrency);
@@ -193,8 +196,11 @@ export const airbnbAdapter: SurfaceAdapter = {
       ];
     }
 
+    const cardToggleEl = safeQuery(root, sel['totalBeforeTaxesToggle']);
     const nativeTotalBeforeTaxes = Boolean(
-      safeQuery(root, sel['totalBeforeTaxesToggle']),
+      cardToggleEl &&
+        cardToggleEl.getAttribute('aria-checked') !== 'false' &&
+        cardToggleEl.getAttribute('aria-pressed') !== 'false',
     );
     const observations: PriceObservation[] = [];
 

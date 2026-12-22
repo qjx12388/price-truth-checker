@@ -39,7 +39,13 @@ describe('worker — offline SQLite D1 integration tests', () => {
       { DB: db },
     );
     expect(health.status).toBe(200);
-    expect(await health.json()).toEqual({ status: 'ok', d1_ok: true });
+    expect(health.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(await health.json()).toMatchObject({
+      status: 'ok',
+      d1_ok: true,
+      stale_alert: false,
+      last_cron_age_sec: null,
+    });
 
     const manifest = await worker.fetch(
       new Request('https://parity.local/v1/selectors/manifest.json'),
@@ -92,6 +98,7 @@ describe('worker — offline SQLite D1 integration tests', () => {
     expect(tables.map((t) => t.name).sort()).toEqual([
       'parity_bucket_cache',
       'price_observations',
+      'system_health',
     ]);
 
     const cols = sqlite

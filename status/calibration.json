@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "release": "0.3.0",
+  "generated_at": "2026-12-22T00:00:00Z",
+  "api_base_url": "https://api.price-truth-checker.app",
+  "surfaces": [
+    {
+      "id": "airbnb",
+      "name": "Airbnb",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "Native total-before-taxes toggle + room & search-card semantic fallbacks."
+    },
+    {
+      "id": "instacart",
+      "name": "Instacart",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "Regulatory/service/delivery fees separated from discretionary tip."
+    },
+    {
+      "id": "doordash",
+      "name": "DoorDash",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "Driver benefits fee & 30-day local promo-promise capture."
+    },
+    {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "Primary vs. Verified Resale & dynamic platinum badge detection."
+    },
+    {
+      "id": "jd",
+      "name": "JD (京东)",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "PLUS vs. regular price, flash-sale (秒杀), variant switches & locked coupons."
+    },
+    {
+      "id": "ctrip",
+      "name": "Ctrip / Trip.com (携程)",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "Pre-checked add-ons, baggage tiers & non-affiliate direct-airline prompt."
+    },
+    {
+      "id": "temu",
+      "name": "Temu",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "Conditional free-gift/wheel threshold & eligibility fine print."
+    },
+    {
+      "id": "bestbuy",
+      "name": "Best Buy",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "My Best Buy Plus/Total pricing & price-match eligibility checklist."
+    },
+    {
+      "id": "companion",
+      "name": "Companion PWA (Offline)",
+      "version": "0.3.0",
+      "status": "CALIBRATED",
+      "fixtures_passed": 4,
+      "fixtures_total": 4,
+      "last_calibrated_at": "2026-12-22",
+      "notes": "Zero-egress CSP (connect-src 'none'), hashed sw.js precache & iOS Shortcut."
+    }
+  ]
+}

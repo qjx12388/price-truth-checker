@@ -56,7 +56,7 @@ function classifyCoupon(rawText: string, el: Element): CouponAuditItem {
 
 export const jdAdapter: SurfaceAdapter = {
   id: 'jd',
-  version: '0.1.0',
+  version: '0.3.0',
   urlPatterns: JD_PATTERNS,
 
   matches(url: URL): boolean {

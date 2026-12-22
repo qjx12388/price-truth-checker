@@ -10,6 +10,7 @@ import {
 } from '@price-truth-checker/shared';
 import type {
   ExecutionContextLike,
+  RateLimitBindingLike,
   ScheduledControllerLike,
   WorkerEnv,
 } from './d1-types.js';
@@ -27,7 +28,11 @@ import {
   type IndexObservationRow,
 } from './stats.js';
 
-const CORS_HEADERS: Record<string, string> = {
+const SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+};
+
+const READ_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
@@ -35,10 +40,36 @@ const CORS_HEADERS: Record<string, string> = {
 
 const READ_LIMIT_PER_MIN = 60;
 const WRITE_LIMIT_PER_HOUR = 20;
+export const MAX_OBSERVATION_BODY_BYTES = 16 * 1024; // 16 KiB strict body cap
+export const STALE_CRON_THRESHOLD_SEC = 7200; // Alert if cron older than 2 hours
+
+type RouteClass = 'health' | 'manifest' | 'parity' | 'observations' | 'index' | 'other';
+
+interface SystemHealthRow {
+  last_cron_at: number;
+  last_cron_deleted_obs: number;
+  last_cron_deleted_buckets: number;
+}
+
+export interface AggregateMetricsSnapshot {
+  byRouteStatus: Record<RouteClass, Record<string, number>>;
+}
 
 export interface WorkerRuntimeOptions {
   nowSec?: () => number;
   rateLimiter?: EphemeralRateLimiter;
+}
+
+function resolveWriteCorsOrigin(request: Request, env: WorkerEnv): string {
+  const allowlistRaw = env.ALLOWED_WRITE_ORIGINS?.trim();
+  if (!allowlistRaw) return '*';
+  const reqOrigin = request.headers.get('Origin')?.trim() ?? '';
+  if (!reqOrigin) return allowlistRaw.split(',')[0]?.trim() || '*';
+  const allowed = allowlistRaw
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  return allowed.includes(reqOrigin) ? reqOrigin : allowed[0] ?? 'null';
 }
 
 function jsonResponse(
@@ -50,10 +81,102 @@ function jsonResponse(
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...CORS_HEADERS,
+      ...SECURITY_HEADERS,
+      ...READ_CORS_HEADERS,
       ...extraHeaders,
     },
   });
+}
+
+function getManifestIssuedAt(env: WorkerEnv): string | null {
+  if (env.SELECTOR_MANIFEST_JSON) {
+    try {
+      const parsed = JSON.parse(env.SELECTOR_MANIFEST_JSON) as { issued_at?: unknown };
+      if (typeof parsed.issued_at === 'string' && parsed.issued_at) {
+        return parsed.issued_at;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return createDefaultManifest().issued_at;
+}
+
+async function readBodyWithinLimit(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false; status: 413; message: string }> {
+  const clHeader = request.headers.get('Content-Length');
+  if (clHeader !== null) {
+    const parsedLength = Number.parseInt(clHeader, 10);
+    if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        message: `Request body exceeds ${maxBytes} bytes limit.`,
+      };
+    }
+  }
+
+  if (!request.body) {
+    return { ok: true, text: '' };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return {
+          ok: false,
+          status: 413,
+          message: `Request body exceeds ${maxBytes} bytes limit.`,
+        };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: true, text: '' };
+  }
+
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+}
+
+async function checkRateLimit(
+  limiter: EphemeralRateLimiter,
+  binding: RateLimitBindingLike | undefined,
+  request: Request,
+  scope: 'read' | 'write',
+  limit: number,
+  windowSec: number,
+  nowSec: number,
+  salt?: string,
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const rateKey = await limiter.deriveEphemeralKey(request, scope, nowSec, salt);
+  if (binding) {
+    try {
+      const edgeOutcome = await binding.limit({ key: rateKey });
+      if (!edgeOutcome.success) {
+        return { allowed: false, retryAfterSec: 60 };
+      }
+    } catch {
+      // Fall through to ephemeral in-memory limiter if edge binding fails transiently
+    }
+  }
+  return limiter.check(rateKey, limit, windowSec, nowSec);
 }
 
 async function refreshBucketCache(
@@ -121,15 +244,49 @@ export async function purgeExpiredRows(
   )
     .bind(nowSec)
     .run();
-  return {
-    deletedObservations: obsRes.meta?.changes ?? 0,
-    deletedBuckets: cacheRes.meta?.changes ?? 0,
-  };
+
+  const deletedObservations = obsRes.meta?.changes ?? 0;
+  const deletedBuckets = cacheRes.meta?.changes ?? 0;
+
+  // Record aggregate non-PII cron heartbeat (single row id=1)
+  try {
+    await env.DB.prepare(
+      `INSERT INTO system_health (
+         id, last_cron_at, last_cron_deleted_obs, last_cron_deleted_buckets
+       ) VALUES (1, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         last_cron_at = excluded.last_cron_at,
+         last_cron_deleted_obs = excluded.last_cron_deleted_obs,
+         last_cron_deleted_buckets = excluded.last_cron_deleted_buckets`,
+    )
+      .bind(nowSec, deletedObservations, deletedBuckets)
+      .run();
+  } catch {
+    // Gracefully skip if running against a pre-0003 schema during migration window
+  }
+
+  return { deletedObservations, deletedBuckets };
 }
 
 export function createWorker(options: WorkerRuntimeOptions = {}) {
   const limiter = options.rateLimiter ?? new EphemeralRateLimiter();
   const getNowSec = options.nowSec ?? (() => Math.floor(Date.now() / 1000));
+
+  // Strictly PII-free aggregate HTTP counters (route class + status code only)
+  const metrics: AggregateMetricsSnapshot['byRouteStatus'] = {
+    health: {},
+    manifest: {},
+    parity: {},
+    observations: {},
+    index: {},
+    other: {},
+  };
+
+  const recordMetric = (routeClass: RouteClass, status: number): void => {
+    const bucket = metrics[routeClass];
+    const key = String(status);
+    bucket[key] = (bucket[key] ?? 0) + 1;
+  };
 
   async function handleGetParity(
     request: Request,
@@ -145,13 +302,16 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
       );
     }
 
-    const rateKey = await limiter.deriveEphemeralKey(
+    const rate = await checkRateLimit(
+      limiter,
+      env.RL_READ,
       request,
       'read',
+      READ_LIMIT_PER_MIN,
+      60,
       nowSec,
       env.RATE_LIMIT_SALT,
     );
-    const rate = limiter.check(rateKey, READ_LIMIT_PER_MIN, 60, nowSec);
     if (!rate.allowed) {
       return jsonResponse(
         { error: 'RATE_LIMITED', message: 'Read rate limit exceeded.' },
@@ -223,13 +383,16 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
     env: WorkerEnv,
     nowSec: number,
   ): Promise<Response> {
-    const rateKey = await limiter.deriveEphemeralKey(
+    const rate = await checkRateLimit(
+      limiter,
+      env.RL_READ,
       request,
       'read',
+      READ_LIMIT_PER_MIN,
+      60,
       nowSec,
       env.RATE_LIMIT_SALT,
     );
-    const rate = limiter.check(rateKey, READ_LIMIT_PER_MIN, 60, nowSec);
     if (!rate.allowed) {
       return jsonResponse(
         { error: 'RATE_LIMITED', message: 'Read rate limit exceeded.' },
@@ -299,28 +462,56 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
     env: WorkerEnv,
     nowSec: number,
   ): Promise<Response> {
-    const rateKey = await limiter.deriveEphemeralKey(
+    const corsOrigin = resolveWriteCorsOrigin(request, env);
+    const writeCorsHeaders: Record<string, string> = {
+      'Access-Control-Allow-Origin': corsOrigin,
+      ...(corsOrigin !== '*' ? { Vary: 'Origin' } : {}),
+    };
+
+    const rate = await checkRateLimit(
+      limiter,
+      env.RL_WRITE,
       request,
       'write',
+      WRITE_LIMIT_PER_HOUR,
+      3600,
       nowSec,
       env.RATE_LIMIT_SALT,
     );
-    const rate = limiter.check(rateKey, WRITE_LIMIT_PER_HOUR, 3600, nowSec);
     if (!rate.allowed) {
       return jsonResponse(
         { error: 'RATE_LIMITED', message: 'Write rate limit exceeded.' },
         429,
-        { 'Retry-After': String(rate.retryAfterSec) },
+        { ...writeCorsHeaders, 'Retry-After': String(rate.retryAfterSec) },
+      );
+    }
+
+    const contentType = request.headers.get('Content-Type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      return jsonResponse(
+        { error: 'UNSUPPORTED_MEDIA_TYPE', message: 'Content-Type must be application/json.' },
+        415,
+        writeCorsHeaders,
+      );
+    }
+
+    const bodyRead = await readBodyWithinLimit(request, MAX_OBSERVATION_BODY_BYTES);
+    if (!bodyRead.ok) {
+      return jsonResponse(
+        { error: 'PAYLOAD_TOO_LARGE', message: bodyRead.message },
+        413,
+        writeCorsHeaders,
       );
     }
 
     let rawBody: unknown;
     try {
-      rawBody = await request.json();
+      rawBody = JSON.parse(bodyRead.text);
     } catch {
       return jsonResponse(
         { error: 'INVALID_JSON', message: 'Request body must be valid JSON.' },
         400,
+        writeCorsHeaders,
       );
     }
 
@@ -335,6 +526,7 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
             : {}),
         },
         validation.status,
+        writeCorsHeaders,
       );
     }
 
@@ -359,6 +551,7 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
           message: 'Observation deviates more than 10x from active median.',
         },
         422,
+        writeCorsHeaders,
       );
     }
 
@@ -403,71 +596,127 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
     return jsonResponse(
       { accepted: true, bucket_sample_count: bucketSampleCount },
       202,
+      writeCorsHeaders,
     );
   }
 
   return {
     rateLimiter: limiter,
+    getMetricsSnapshot(): AggregateMetricsSnapshot {
+      return {
+        byRouteStatus: {
+          health: { ...metrics.health },
+          manifest: { ...metrics.manifest },
+          parity: { ...metrics.parity },
+          observations: { ...metrics.observations },
+          index: { ...metrics.index },
+          other: { ...metrics.other },
+        },
+      };
+    },
     async fetch(
       request: Request,
       env: WorkerEnv,
       _ctx?: ExecutionContextLike,
     ): Promise<Response> {
       if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204, headers: CORS_HEADERS });
+        return new Response(null, {
+          status: 204,
+          headers: { ...SECURITY_HEADERS, ...READ_CORS_HEADERS },
+        });
       }
 
       const url = new URL(request.url);
       const nowSec = getNowSec();
+      let routeClass: RouteClass = 'other';
+      let response: Response;
 
       if (request.method === 'GET' && url.pathname === '/v1/health') {
+        routeClass = 'health';
         try {
           const check = await env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>();
-          return jsonResponse({ status: 'ok', d1_ok: check?.ok === 1 });
-        } catch {
-          return jsonResponse({ status: 'error', d1_ok: false }, 500);
-        }
-      }
+          let healthRow: SystemHealthRow | null = null;
+          try {
+            healthRow = await env.DB.prepare(
+              `SELECT last_cron_at, last_cron_deleted_obs, last_cron_deleted_buckets
+               FROM system_health WHERE id = 1`,
+            ).first<SystemHealthRow>();
+          } catch {
+            healthRow = null;
+          }
+          const lastCronAt = healthRow?.last_cron_at ?? 0;
+          const lastCronAgeSec = lastCronAt > 0 ? Math.max(0, nowSec - lastCronAt) : null;
+          const staleAlert =
+            lastCronAgeSec !== null && lastCronAgeSec > STALE_CRON_THRESHOLD_SEC;
 
-      if (
+          response = jsonResponse({
+            status: staleAlert ? 'stale' : 'ok',
+            d1_ok: check?.ok === 1,
+            last_cron_age_sec: lastCronAgeSec,
+            last_cron_deleted_obs: healthRow?.last_cron_deleted_obs ?? 0,
+            last_cron_deleted_buckets: healthRow?.last_cron_deleted_buckets ?? 0,
+            manifest_issued_at: getManifestIssuedAt(env),
+            stale_alert: staleAlert,
+          });
+        } catch {
+          response = jsonResponse(
+            {
+              status: 'error',
+              d1_ok: false,
+              last_cron_age_sec: null,
+              last_cron_deleted_obs: 0,
+              last_cron_deleted_buckets: 0,
+              manifest_issued_at: getManifestIssuedAt(env),
+              stale_alert: true,
+            },
+            500,
+          );
+        }
+      } else if (
         request.method === 'GET' &&
         url.pathname === '/v1/selectors/manifest.json'
       ) {
+        routeClass = 'manifest';
         if (env.SELECTOR_MANIFEST_JSON) {
-          return new Response(env.SELECTOR_MANIFEST_JSON, {
+          response = new Response(env.SELECTOR_MANIFEST_JSON, {
             status: 200,
             headers: {
               'Content-Type': 'application/json; charset=utf-8',
               'Cache-Control': 'public, max-age=3600',
-              ...CORS_HEADERS,
+              ...SECURITY_HEADERS,
+              ...READ_CORS_HEADERS,
             },
           });
+        } else {
+          response = jsonResponse(createDefaultManifest(), 200, {
+            'Cache-Control': 'public, max-age=3600',
+          });
         }
-        return jsonResponse(createDefaultManifest(), 200, {
-          'Cache-Control': 'public, max-age=3600',
-        });
-      }
-
-      if (
+      } else if (
         request.method === 'GET' &&
         url.pathname === '/v1/index/summary'
       ) {
-        return handleGetIndexSummary(request, url, env, nowSec);
-      }
-
-      if (
+        routeClass = 'index';
+        response = await handleGetIndexSummary(request, url, env, nowSec);
+      } else if (
         request.method === 'GET' &&
         url.pathname.startsWith('/v1/parity/')
       ) {
+        routeClass = 'parity';
         const key = decodeURIComponent(url.pathname.slice('/v1/parity/'.length));
-        return handleGetParity(request, url, env, key, nowSec);
+        response = await handleGetParity(request, url, env, key, nowSec);
+      } else if (
+        request.method === 'POST' &&
+        url.pathname === '/v1/observations'
+      ) {
+        routeClass = 'observations';
+        response = await handlePostObservation(request, env, nowSec);
+      } else {
+        response = jsonResponse({ error: 'NOT_FOUND' }, 404);
       }
 
-      if (request.method === 'POST' && url.pathname === '/v1/observations') {
-        return handlePostObservation(request, env, nowSec);
-      }
-
-      return jsonResponse({ error: 'NOT_FOUND' }, 404);
+      recordMetric(routeClass, response.status);
+      return response;
     },
 
     async scheduled(

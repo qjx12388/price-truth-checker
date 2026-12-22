@@ -1,0 +1,330 @@
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { scanHtmlForPii } from './scrub-fixture.ts';
+import { signSelectorManifest } from './sign-manifest.ts';
+import {
+  createDefaultManifest,
+  verifySelectorManifestWithKeyRing,
+} from '../shared/dist/index.js';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const MAX_MV3_BYTES = 2.5 * 1024 * 1024; // 2.5 MB cap
+const MAX_STATUS_BYTES = 25 * 1024; // 25 KiB cap
+
+interface CheckRow {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+const results: CheckRow[] = [];
+
+function record(name: string, ok: boolean, detail: string): void {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'} | ${name} — ${detail}`);
+}
+
+function runNpm(args: string[], label: string): void {
+  execFileSync('npm', args, { cwd: ROOT, stdio: 'inherit' });
+  record(label, true, `npm ${args.join(' ')}`);
+}
+
+function getDirBytes(dir: string): number {
+  if (!fs.existsSync(dir)) return 0;
+  let total = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      total += getDirBytes(full);
+    } else if (entry.isFile()) {
+      total += fs.statSync(full).size;
+    }
+  }
+  return total;
+}
+
+function collectFiles(dir: string, extRe: RegExp): string[] {
+  if (!fs.existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...collectFiles(full, extRe));
+    } else if (extRe.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out.sort();
+}
+
+function scanBuiltOutputs(): void {
+  const dirs = [
+    path.join(ROOT, 'extension/.output/chrome-mv3'),
+    path.join(ROOT, 'extension/.output/firefox-mv3'),
+    path.join(ROOT, 'companion/dist'),
+    path.join(ROOT, 'worker/dist'),
+  ];
+
+  // Note: canonicalizer.ts intentionally contains a read-only param-removal Set
+  // listing names like `utm_source`, `aff_id`, `union_id`. For built bundles we
+  // flag any affiliate/tracking URL assignment or forbidden dynamic eval/all_urls.
+  const hardBanned: ReadonlyArray<{ label: string; re: RegExp }> = [
+    { label: 'eval()', re: /\beval\s*\(/ },
+    { label: 'new Function', re: /\bnew\s+Function\b/ },
+    { label: '<all_urls>', re: /<all_urls>/ },
+    { label: 'affiliate query injection', re: /[?&](?:aff_id|utm_source|union_id)=/ },
+  ];
+
+  const hits: string[] = [];
+  let scanned = 0;
+  for (const dir of dirs) {
+    const files = collectFiles(dir, /\.(js|mjs|json|html)$/);
+    for (const file of files) {
+      scanned += 1;
+      const content = fs.readFileSync(file, 'utf8');
+      for (const rule of hardBanned) {
+        if (rule.re.test(content)) {
+          hits.push(`${rule.label} in ${path.relative(ROOT, file)}`);
+        }
+      }
+    }
+  }
+
+  // Also ensure zero affiliate param names exist outside canonicalizer.ts source
+  const sourceDirs = [
+    path.join(ROOT, 'shared/src'),
+    path.join(ROOT, 'extension/src'),
+    path.join(ROOT, 'extension/entrypoints'),
+    path.join(ROOT, 'worker/src'),
+    path.join(ROOT, 'companion/src'),
+  ];
+  const srcParamRe = /\b(?:aff_id|utm_source|union_id)\b/;
+  for (const dir of sourceDirs) {
+    for (const file of collectFiles(dir, /\.(ts|tsx|js)$/)) {
+      if (file.endsWith(path.join('shared', 'src', 'canonicalizer.ts'))) continue;
+      const content = fs.readFileSync(file, 'utf8');
+      if (srcParamRe.test(content)) {
+        hits.push(`affiliate param literal in ${path.relative(ROOT, file)}`);
+      }
+    }
+  }
+
+  record(
+    'bundle-security-scan',
+    hits.length === 0,
+    hits.length === 0
+      ? `0 banned hits across ${scanned} built files`
+      : hits.join('; '),
+  );
+}
+
+function checkLocaleParity(): void {
+  const en = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, 'extension/public/_locales/en/messages.json'),
+      'utf8',
+    ),
+  ) as Record<string, { message: string }>;
+  const zh = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, 'extension/public/_locales/zh_CN/messages.json'),
+      'utf8',
+    ),
+  ) as Record<string, { message: string }>;
+
+  const enKeys = Object.keys(en).sort();
+  const zhKeys = Object.keys(zh).sort();
+  const same =
+    enKeys.length === zhKeys.length && enKeys.every((k, i) => k === zhKeys[i]);
+  const allNonEmpty = enKeys.every(
+    (k) => en[k]?.message.trim() && zh[k]?.message.trim(),
+  );
+
+  // Check companion catalogs
+  const companionI18n = fs.readFileSync(
+    path.join(ROOT, 'companion/src/i18n.ts'),
+    'utf8',
+  );
+  const enMatch = companionI18n.match(/export const EN_CATALOG = \{([\s\S]*?)\} as const;/);
+  const zhMatch = companionI18n.match(/export const ZH_CATALOG[^=]*= \{([\s\S]*?)\};/);
+  const extractKeys = (block: string) =>
+    [...block.matchAll(/^\s*([a-zA-Z0-9_]+):/gm)].map((m) => m[1]!).sort();
+  const cEn = enMatch ? extractKeys(enMatch[1]!) : [];
+  const cZh = zhMatch ? extractKeys(zhMatch[1]!) : [];
+  const companionSame =
+    cEn.length > 0 && cEn.length === cZh.length && cEn.every((k, i) => k === cZh[i]);
+
+  record(
+    'i18n-parity',
+    same && allNonEmpty && companionSame,
+    `extension ${enKeys.length}/${zhKeys.length}, companion ${cEn.length}/${cZh.length}`,
+  );
+}
+
+function checkFixturesPii(): void {
+  const fixturesDir = path.join(ROOT, 'fixtures');
+  const htmlFiles = collectFiles(fixturesDir, /\.html$/);
+  const flagged: string[] = [];
+  for (const file of htmlFiles) {
+    const findings = scanHtmlForPii(fs.readFileSync(file, 'utf8'));
+    if (findings.length > 0) {
+      flagged.push(`${path.relative(ROOT, file)} (${findings.map((f) => f.rule).join(',')})`);
+    }
+  }
+  record(
+    'fixture-pii-scan',
+    htmlFiles.length >= 32 && flagged.length === 0,
+    `${htmlFiles.length} fixtures scanned, ${flagged.length} flagged`,
+  );
+}
+
+function checkBundleSizes(): void {
+  const chromeDir = path.join(ROOT, 'extension/.output/chrome-mv3');
+  const firefoxDir = path.join(ROOT, 'extension/.output/firefox-mv3');
+  const companionDist = path.join(ROOT, 'companion/dist');
+  const workerDist = path.join(ROOT, 'worker/dist');
+  const statusDir = path.join(ROOT, 'status');
+
+  const outDir = path.join(ROOT, 'extension/.output');
+  const zips = fs
+    .readdirSync(outDir)
+    .filter((f) => f.endsWith('.zip'))
+    .sort();
+  const chromeZip = zips.find((f) => f.includes('chrome'));
+  const firefoxZip = zips.find((f) => f.includes('firefox'));
+
+  const checks: Array<[string, number, number]> = [
+    ['chrome-mv3-dir', getDirBytes(chromeDir), MAX_MV3_BYTES],
+    ['firefox-mv3-dir', getDirBytes(firefoxDir), MAX_MV3_BYTES],
+    ['companion-dist', getDirBytes(companionDist), MAX_MV3_BYTES],
+    ['worker-dist', getDirBytes(workerDist), MAX_MV3_BYTES],
+    ['status-page', getDirBytes(statusDir), MAX_STATUS_BYTES],
+  ];
+  if (chromeZip) {
+    checks.push([
+      'chrome-zip',
+      fs.statSync(path.join(outDir, chromeZip)).size,
+      MAX_MV3_BYTES,
+    ]);
+  }
+  if (firefoxZip) {
+    checks.push([
+      'firefox-zip',
+      fs.statSync(path.join(outDir, firefoxZip)).size,
+      MAX_MV3_BYTES,
+    ]);
+  }
+
+  for (const [label, size, cap] of checks) {
+    record(
+      `size:${label}`,
+      size > 0 && size < cap,
+      `${(size / 1024).toFixed(1)} KiB (cap ${(cap / 1024).toFixed(0)} KiB)`,
+    );
+  }
+  record(
+    'zips-generated',
+    Boolean(chromeZip && firefoxZip),
+    `chrome=${chromeZip ?? 'missing'}, firefox=${firefoxZip ?? 'missing'}`,
+  );
+}
+
+function checkCompanionSwPrecache(): void {
+  const distDir = path.join(ROOT, 'companion/dist');
+  const swPath = path.join(distDir, 'sw.js');
+  const headersPath = path.join(distDir, '_headers');
+  const sw = fs.readFileSync(swPath, 'utf8');
+  const headers = fs.existsSync(headersPath) ? fs.readFileSync(headersPath, 'utf8') : '';
+  const assets = collectFiles(path.join(distDir, 'assets'), /\.(js|css)$/).map(
+    (f) => `./${path.relative(distDir, f).replace(/\\/g, '/')}`,
+  );
+  const allAssetsListed = assets.length > 0 && assets.every((a) => sw.includes(a));
+  const hasHashedCacheName = /CACHE_NAME = 'price-truth-companion-v0\.3\.0-[a-f0-9]{8}'/.test(sw);
+  const hasStrictCsp = headers.includes("connect-src 'none'");
+  record(
+    'companion-offline-csp',
+    allAssetsListed && hasHashedCacheName && hasStrictCsp,
+    `assets=${assets.length}, hashedCache=${hasHashedCacheName}, cspConnectNone=${hasStrictCsp}`,
+  );
+}
+
+async function runManifestCryptoDrill(): Promise<void> {
+  // Ephemeral runtime keypairs only — ZERO private keys ever written to disk
+  const keyA = crypto.generateKeyPairSync('ed25519');
+  const keyB = crypto.generateKeyPairSync('ed25519');
+  const pubA = keyA.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const pubB = keyB.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const ring: [string, string] = [pubA, pubB];
+
+  const v1 = createDefaultManifest('2026-12-22T01:00:00Z');
+  const signedV1 = await signSelectorManifest(v1, keyA.privateKey);
+  const okV1 = await verifySelectorManifestWithKeyRing(signedV1.signed, ring);
+
+  // Rotation key B signs newer manifest v2
+  const v2 = createDefaultManifest('2026-12-22T02:00:00Z');
+  v2.merchants.jd!.enabled = false; // kill-switch test
+  const signedV2 = await signSelectorManifest(v2, keyB.privateKey);
+  const okV2 = await verifySelectorManifestWithKeyRing(signedV2.signed, ring, {
+    minIssuedAt: signedV1.signed.issued_at,
+  });
+
+  // Downgrade v1 rejected against v2
+  const downgrade = await verifySelectorManifestWithKeyRing(signedV1.signed, ring, {
+    minIssuedAt: signedV2.signed.issued_at,
+  });
+
+  // Tampered manifest rejected
+  const tampered = structuredClone(signedV2.signed);
+  tampered.merchants.airbnb!.selectors['subtotal'] = '.evil';
+  const badTamper = await verifySelectorManifestWithKeyRing(tampered, ring);
+
+  const ok =
+    okV1.ok &&
+    okV1.matchedKeyIndex === 0 &&
+    okV2.ok &&
+    okV2.matchedKeyIndex === 1 &&
+    okV2.manifest.merchants.jd?.enabled === false &&
+    !downgrade.ok &&
+    downgrade.reason === 'downgrade_rejected' &&
+    !badTamper.ok &&
+    badTamper.reason === 'invalid_signature';
+
+  record(
+    'ed25519-manifest-drill',
+    ok,
+    `v1Key=${okV1.ok ? okV1.matchedKeyIndex : 'err'}, v2Key=${okV2.ok ? okV2.matchedKeyIndex : 'err'}, downgrade=${downgrade.ok ? 'allowed' : downgrade.reason}, tamper=${badTamper.ok ? 'allowed' : badTamper.reason}`,
+  );
+}
+
+async function main(): Promise<void> {
+  runNpm(['run', 'typecheck'], 'typecheck');
+  runNpm(['run', 'build'], 'build');
+  runNpm(['test'], 'test');
+  runNpm(['run', 'zip:chrome', '-w', 'extension'], 'zip:chrome');
+  runNpm(['run', 'zip:firefox', '-w', 'extension'], 'zip:firefox');
+
+  checkBundleSizes();
+  scanBuiltOutputs();
+  checkLocaleParity();
+  checkFixturesPii();
+  checkCompanionSwPrecache();
+  await runManifestCryptoDrill();
+
+  const failed = results.filter((r) => !r.ok);
+  console.log('\n=== v0.3 Release Check Summary ===');
+  console.log(`Passed: ${results.length - failed.length}/${results.length}`);
+  if (failed.length > 0) {
+    for (const f of failed) {
+      console.error(`  - ${f.name}: ${f.detail}`);
+    }
+    process.exit(1);
+  }
+  console.log('RELEASE CHECK: PASS');
+}
+
+void main().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head><meta charset="utf-8" /><title>Ctrip Live-Calibrated Flight Add-On Fixture</title></head>
+  <body>
+    <section role="region" aria-label="航班预订价格明细">
+      <span data-flight-field="number">MU5101</span>
+      <span data-flight-field="origin" data-iata="SHA">SHA</span>
+      <span data-flight-field="dest" data-iata="PEK">PEK</span>
+      <time datetime="2026-12-30">2026-12-30</time>
+      <span data-flight-field="cabin">economy</span>
+      <span data-flight-field="trip-type">往返</span>
+      <span data-flight-field="baggage">含托运20kg</span>
+      <span data-flight-field="codeshare">FM9101</span>
+      <div data-fee-code="base-fare">¥1,280.00</div>
+      <div data-fee-code="airport-fuel-tax">¥200.00</div>
+      <div data-fee-code="discount">-¥50.00</div>
+      <ul>
+        <li data-addon-kind="insurance">
+          <span role="checkbox" aria-checked="true" data-state="checked"></span>
+          <span data-addon-field="name">航延综合险</span>
+          <span data-addon-field="price">¥45.00</span>
+        </li>
+        <li data-addon-kind="lounge">
+          <span role="checkbox" aria-checked="false"></span>
+          <span data-addon-field="name">机场贵宾休息室</span>
+          <span data-addon-field="price">¥88.00</span>
+        </li>
+      </ul>
+      <div data-price-role="total">¥1,475.00</div>
+    </section>
+  </body>
+</html>

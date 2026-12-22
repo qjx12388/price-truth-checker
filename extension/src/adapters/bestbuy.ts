@@ -23,7 +23,8 @@ function extractBestBuySku(url: URL, root: Document | Element, sel: string): str
   const fromPath = url.pathname.match(/\/(\d{6,8})\.p\b/i);
   if (fromPath?.[1]) return fromPath[1];
   const el = safeQuery(root, sel);
-  const attr = el?.getAttribute('data-sku-id');
+  const attr =
+    el?.getAttribute('data-sku-id') ?? el?.getAttribute('content');
   if (attr && /^\d+$/.test(attr)) return attr;
   const textMatch = el?.textContent?.match(/\b(\d{6,8})\b/);
   return textMatch?.[1] ?? '';
@@ -90,7 +91,7 @@ function buildPriceMatchChecklist(
 
 export const bestbuyAdapter: SurfaceAdapter = {
   id: 'bestbuy',
-  version: '0.2.0',
+  version: '0.3.0',
   urlPatterns: BESTBUY_PATTERNS,
 
   matches(url: URL): boolean {

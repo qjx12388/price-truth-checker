@@ -1,105 +1,67 @@
-# `price-truth-checker` (v0.2)
+# `price-truth-checker` (v0.3.0)
 
-A bilingual (**English + `zh-CN`**), privacy-preserving browser extension (Chrome / Edge / Firefox MV3), offline mobile-quote companion PWA, and optional Cloudflare Worker parity backend that exposes **hidden checkout drip fees**, **conditional promo fine print**, and **member-vs-guest price gaps (大数据杀熟)** locally with zero auto-popups, zero affiliate tags, and zero server-side scraping.
+A bilingual (**English + `zh-CN`**), privacy-preserving browser extension (Chrome / Edge / Firefox MV3), offline mobile-quote companion PWA, public adapter-health status page, and production-ready Cloudflare Worker parity API that exposes **hidden checkout drip fees**, **conditional promo fine print**, and **member-vs-guest price gaps (大数据杀熟)** locally with zero auto-popups, zero affiliate tags, and zero server-side scraping.
 
-> **Spec:** [`REQUIREMENTS.md`](./REQUIREMENTS.md) · **Plan:** [`PLAN.md`](./PLAN.md)
+> **Spec:** [`REQUIREMENTS.md`](./REQUIREMENTS.md) · **Plan:** [`PLAN.md`](./PLAN.md) · **v0.3 Plan:** [`plans/v0.3-plan.md`](./plans/v0.3-plan.md) · **Privacy:** [`docs/privacy-policy.md`](./docs/privacy-policy.md) · **Store Disclosures:** [`docs/store-listing.md`](./docs/store-listing.md)
 
-## Features
+## What's New in `v0.3.0` (`D03-1`–`D03-6`)
 
-### v0.1 Core (`FR-01`–`FR-07`)
-
-- **Surface Adapters:** Airbnb, Instacart / DoorDash (with 30-day local promo-promise snapshot), Ticketmaster (primary vs. Verified Resale & dynamic flags), JD (京东 PLUS vs. regular, flash-sale & coupon audit), and Ctrip / Trip.com (携程 pre-checked add-on split + clean non-affiliate direct-airline / Umetrip lookup prompt).
-- **Exact Integer Minor-Unit Math & SHA-256 `parity_key` (`FR-04`):** Zero floating-point drift across USD/CNY/EUR/JPY; tracking params stripped before hashing.
-- **Dual-Mode Guest vs. Member Parity (`FR-05`):** Mode A clean-URL Incognito compare with Slot A/B storage & graceful `Copy Clean URL` fallback; Mode B strictly opt-in `<24h` anonymous community baseline (`0` outbound bytes when opted out).
-- **1-Click Redacted Proof Card (`FR-06`):** Local Canvas PNG (`1200×675` / `1080×1350`) + Markdown export with redaction toggles, SHA-256 integrity digest, and 12315 / support narrative template.
-- **Zero-Popup Bilingual Side Panel (`FR-07`):** Toolbar badge + click-to-open Side Panel; 100% EN / `zh-CN` key parity.
-
-### v0.2 Additions (`FR-08`–`FR-10`)
-
-- **Temu & Best Buy Adapters (`FR-08`):**
-  - **Temu (`EN-EA-053`, `EN-RF-056`):** Detects gamified "free gift" / spin-wheel / minimum-spend checkout banners, extracts threshold, gift count & eligibility fine print, and shows `PROMO_CONDITIONAL` warning with zero popups or coupon injection.
-  - **Best Buy (`EN-EA-064`):** Extracts standard vs. My Best Buy Plus/Total pricing and an official price-match eligibility checklist (competitor match, 60-day member window, post-purchase/lost-order re-price policy, exclusions) mirrored into Proof Cards.
-  - Explicit host permissions only (still **no `<all_urls>`**) + D1 migration `worker/migrations/0002_v02_merchants.sql`.
-- **Offline Mobile-Flow Companion PWA (`FR-09`, `companion/`):**
-  - 100% local/offline bilingual (`en` + `zh-CN`) TypeScript + Preact + Vite PWA with `manifest.webmanifest` `share_target` support and zero backend.
-  - Parses pasted mobile quotes or shared URLs for **Cainiao (菜鸟寄件, `CN-PL-056`)** packaging/insurance/overweight surcharges, mobile **Ctrip / Umetrip**, **JD App**, **Airbnb**, and **DoorDash**; strips tracking params; compares Guest/Direct vs. Member quotes; exports the exact same redacted PNG & Markdown Proof Card via `shared/src/proof-card.ts`.
-- **Public Price-Penalty Index & B2B Direct-Fare Audit Export (`FR-10`):**
-  - `GET /v1/index/summary` aggregates brand-level median markup %, mandatory fee %, promo-conditional rate, and member-vs-guest gap rate while **strictly enforcing `sample_count >= 30` k-anonymity** (smaller buckets excluded completely).
-  - `shared/src/b2b-audit.ts` + CLI (`npm run b2b-audit`) ingests authorized corporate travel/procurement CSV/JSON bookings alongside direct/public baselines, strips PII fields, masks booking refs, and exports structured CSV + JSON leakage summary reports.
+- **Calibrated Multi-Fallback Selectors & `0.3.0` Adapters (`D03-1`):**
+  - All 8 adapters (`airbnb`, `instacart`, `doordash`, `ticketmaster`, `jd`, `ctrip`, `temu`, `bestbuy`) upgraded to `0.3.0` with ordered semantic/ARIA/structural fallback selector chains (`<= 256` chars, priority-order matching, zero brittle CSS-in-JS hashes).
+  - **`32` sanitized HTML fixtures** (`4` per merchant, including realistic `04-live-calibrated.html`) + automated PII scanner CLI (`scripts/scrub-fixture.ts`).
+- **Ed25519 Signed Selector Manifest Pipeline (`D03-2`):**
+  - Signing CLI (`scripts/sign-manifest.ts`), 2-key rotation public key ring (`MANIFEST_PUBLIC_KEY_SPKI_RING`), and monotonic `issued_at` downgrade protection (no private keys committed).
+  - `extension/src/manifest-client.ts` wired into `background.ts` (startup/install + 24h `chrome.alarms` refresh, `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, `ptc_verified_manifest_v1` cache) and `content.ts` (`PTC_GET_MANIFEST` → `registry.setManifest()`, remote kill-switch → `DISABLED`).
+  - GitHub Actions workflows: [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) and [`.github/workflows/selector-manifest.yml`](./.github/workflows/selector-manifest.yml).
+- **Production-Ready Cloudflare Worker & Observability (`D03-3`):**
+  - `[env.staging]` and `[env.production]` D1 configs + Cloudflare native Rate Limiting bindings (`RL_READ`, `RL_WRITE`, graceful `EphemeralRateLimiter` fallback for offline tests) in [`worker/wrangler.toml`](./worker/wrangler.toml).
+  - Migration [`worker/migrations/0003_v03_system_health.sql`](./worker/migrations/0003_v03_system_health.sql) single-row non-PII `system_health` heartbeat exposed on `GET /v1/health` (`last_cron_age_sec`, `stale_alert` if `> 7200s`, `manifest_issued_at`), strict `16 KiB` body cap (`413`), and `X-Content-Type-Options: nosniff`.
+  - Env-driven `apiBaseUrl` via `VITE_PTC_API_BASE_URL` (production default: `https://api.price-truth-checker.app`).
+- **Public Adapter-Health Status Page (`D03-4`):**
+  - Zero-tracker static status page under [`status/`](./status/) (`< 25 KiB`) displaying live `/v1/health`, cron freshness, manifest `issued_at`, and badges for all 8 merchants + `companion/`.
+- **Store Packaging & `release:check` (`D03-5`):**
+  - Production Firefox Gecko ID `price-truth-checker@qjx12388.github.io`, `strict_min_version: '140.0'`, explicit `data_collection_permissions`, bilingual privacy policy & store listing docs.
+  - `npm run release:check` runs `typecheck`, `build`, `test`, `zip:chrome`, `zip:firefox`, bundle/ZIP `< 2.5 MB` caps, built-output security scan, EN/`zh_CN` parity check, 32-fixture PII scan, `sw.js` precache verification, and an ephemeral Ed25519 sign/verify/rotation/downgrade/kill-switch drill.
+- **Cold-Offline Companion PWA & iOS Shortcut (`D03-6`):**
+  - Vite build plugin injects all hashed `assets/*.js` & `assets/*.css` + build-hash `CACHE_NAME` into `companion/dist/sw.js`.
+  - [`companion/public/_headers`](./companion/public/_headers) enforces strict CSP `connect-src 'none'`.
+  - iOS Shortcut generator & bilingual setup guide under [`companion/shortcut/`](./companion/shortcut/README.md).
 
 ## Workspace Layout
 
-- `shared/` — Zero-dependency TypeScript core (`SurfaceAdapter` types, minor-unit math, SHA-256 canonicalizer, allow-list validator, Ed25519 manifest verifier, proof-card builder + shared Canvas/PNG renderer, B2B audit exporter & CLI)
-- `extension/` — WXT Manifest V3 + Preact side panel, 8 merchant adapters, `_locales/{en,zh_CN}/messages.json`
-- `worker/` — Cloudflare Worker API (`/v1/parity/:key`, `/v1/observations`, `/v1/index/summary`, `/v1/selectors/manifest.json`, `/v1/health`) + D1 migrations `0001_init.sql` & `0002_v02_merchants.sql` + offline `node:sqlite` test harness
-- `companion/` — Offline Preact + Vite PWA (`manifest.webmanifest` with `share_target`, `sw.js`, bilingual quote parser)
-- `fixtures/` — `24` sanitized static HTML fixtures (`3` per merchant × `8` merchants)
+- `shared/` — Zero-dependency TS core (types, minor-unit math, SHA-256 canonicalizer, allow-list validator, Ed25519 key-ring manifest verifier, Proof Card PNG/Markdown renderer, B2B audit exporter & CLI)
+- `extension/` — WXT MV3 + Preact side panel, 8 merchant adapters (`0.3.0`), `manifest-client.ts`, `_locales/{en,zh_CN}/messages.json`
+- `worker/` — Cloudflare Worker API + D1 migrations `0001`→`0002`→`0003` + offline `node:sqlite` harness
+- `companion/` — Offline Preact + Vite PWA (`sw.js` hashed precache, `_headers` CSP, `shortcut/`)
+- `status/` — Static `< 25 KiB` adapter-health status page
+- `scripts/` — `scrub-fixture.ts`, `sign-manifest.ts`, `release-check.ts`
+- `docs/` — `privacy-policy.md`, `store-listing.md`
+- `fixtures/` — `32` sanitized HTML fixtures (`4` per merchant × `8` merchants)
 
-## Prerequisites
-
-- Node.js `>= 22.0.0` (verified on `v22.17.1`)
-- npm `>= 10.0.0`
-
-## Install, Typecheck, Build & Test
+## Commands
 
 ```bash
 cd projects/price-truth-checker
 npm install
+npm run release:check    # full v0.3 verification gate + Chrome/Firefox ZIPs
 npm run typecheck
 npm run build
 npm test
+node --experimental-strip-types scripts/scrub-fixture.ts --scan fixtures
 ```
 
-Individual builds:
+## Post-Push Live Deployment Steps (Require User Credentials)
 
-```bash
-npm run build:chrome     # outputs to extension/.output/chrome-mv3/
-npm run build:firefox    # outputs to extension/.output/firefox-mv3/
-npm run build:companion  # outputs to companion/dist/
-```
-
-All `npm test` suites run **100% offline** (no Cloudflare login required; Worker D1 tests use Node 22 built-in `node:sqlite` applying `0001_init.sql` and `0002_v02_merchants.sql`).
-
-## B2B Direct-Fare Audit CLI (`FR-10`)
-
-```bash
-npm run build -w shared
-npm run b2b-audit -- --input ./bookings.csv --baseline ./direct-fares.json --out-dir ./audit-out --format both
-```
-
-Accepts CSV or JSON bookings (optional separate `--baseline` CSV/JSON joined on `route_or_sku` + `currency` + optional `date`), strips PII columns (`employee_name`, `email`, `phone`, `card_last4`, `cookie`), masks `booking_ref`, and emits `b2b-audit-report.json` and `b2b-audit-report.csv`.
-
-## iOS Shortcut Setup (Offline Companion PWA, `FR-09`)
-
-1. Host or serve `companion/dist/` locally or on a static HTTPS origin (all parsing stays 100% in-browser; zero data leaves the device) and tap **Share → Add to Home Screen** in Safari to install the PWA.
-2. Open the iOS **Shortcuts** app → tap **+** → name it **Check Price Truth**.
-3. Enable **Show in Share Sheet** (accept **Text** and **URLs**).
-4. Add action **URL** → set to `https://<your-companion-host>/?text=[Shortcut Input]`.
-   *(Use **URL Encode** on `Shortcut Input` before appending if pasting multiline receipts.)*
-5. Add action **Open URLs** pointing to the encoded URL.
-6. Copy/share a Cainiao receipt, Ctrip/Umetrip flight quote, or JD/Airbnb/DoorDash text from the iOS Share Sheet → **Check Price Truth** to inspect fees and export a redacted Proof Card offline.
-
-*(On Android Chrome/Edge, installing the PWA enables native Web Share Target sharing via `manifest.webmanifest` automatically.)*
-
-## Load Unpacked Extension
-
-### Chrome / Edge (MV3)
-
-1. Run `npm run build:chrome`.
-2. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
-3. Click **Load unpacked** and select `projects/price-truth-checker/extension/.output/chrome-mv3`.
-4. Optional for Mode A 1-click guest compare: open extension **Details** and enable **Allow in Incognito**.
-
-### Firefox 128+ (MV3)
-
-1. Run `npm run build:firefox`.
-2. Open `about:debugging#/runtime/this-firefox`.
-3. Click **Load Temporary Add-on…** and select `projects/price-truth-checker/extension/.output/firefox-mv3/manifest.json`.
+Live infrastructure and store uploads are **not** automated in this repo without maintainer accounts/secrets:
+1. **Cloudflare D1 & Worker:** Create staging/prod D1 databases via `wrangler d1 create`, replace the placeholder UUIDs in `worker/wrangler.toml`, apply migrations `0001`–`0003`, set `RATE_LIMIT_SALT`, and run `wrangler deploy --env staging` → `--env production`.
+2. **Ed25519 Manifest Signing Key:** Generate an Ed25519 keypair offline (`openssl genpkey -algorithm ed25519`), populate `MANIFEST_PUBLIC_KEY_SPKI_RING` in `shared/src/manifest.ts` (or `VITE_PTC_MANIFEST_PUBKEYS` at build time), and store the private key solely in the GitHub Actions protected `release-manifest` secret `MANIFEST_SIGNING_PRIVATE_KEY`.
+3. **Companion PWA & Status Page:** Deploy `companion/dist/` (with `_headers` CSP) and `status/` to Cloudflare Pages; optionally sign the generated iOS Shortcut plist with `shortcuts sign --mode anyone` on macOS.
+4. **Browser Stores:** Upload `extension/.output/price-truth-checkerextension-0.3.0-{chrome,firefox}.zip` to Chrome Web Store (Unlisted), Edge Add-ons (Hidden), and Firefox AMO (Beta) using [`docs/store-listing.md`](./docs/store-listing.md) and [`docs/privacy-policy.md`](./docs/privacy-policy.md).
 
 ## Privacy & Compliance Guarantees
 
-- Host permissions restricted strictly to the 8 declared merchant surfaces (no `<all_urls>`).
-- Zero `eval`, zero `new Function`, zero remote executable JS code.
+- Strictly 15 explicit merchant host permissions (zero `<all_urls>`).
+- Zero `eval`, zero `new Function`, zero remote executable JS.
 - Zero affiliate tags, zero coupon auto-injection, zero auto-popups, zero merchant DOM mutation.
-- Zero server-side scraping or anti-bot bypass.
-- Public index (`GET /v1/index/summary`) enforces strict `k >= 30` minimum sample count per `(merchant, currency)` bucket.
+- Zero server-side scraping or anti-bot/CAPTCHA bypass.
+- Opt-out parity mode emits strictly `0` outbound bytes; Companion PWA enforces `connect-src 'none'`.

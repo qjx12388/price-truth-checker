@@ -12,10 +12,25 @@ export interface ParitySettings {
   regionBucket: string;
 }
 
+export const DEFAULT_PRODUCTION_API_BASE_URL = 'https://api.price-truth-checker.app';
+
+export function resolveDefaultApiBaseUrl(): string {
+  const envUrl =
+    typeof import.meta !== 'undefined'
+      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+          ?.VITE_PTC_API_BASE_URL
+      : undefined;
+  const candidate = envUrl?.trim();
+  if (candidate && /^https?:\/\//i.test(candidate)) {
+    return candidate.replace(/\/+$/, '');
+  }
+  return DEFAULT_PRODUCTION_API_BASE_URL;
+}
+
 export const DEFAULT_PARITY_SETTINGS: ParitySettings = {
   communityOptIn: false, // STRICT opt-in: 0 bytes egress by default
   shareObservations: false,
-  apiBaseUrl: 'http://127.0.0.1:8787',
+  apiBaseUrl: resolveDefaultApiBaseUrl(),
   regionBucket: 'GLOBAL',
 };
 

@@ -5,8 +5,14 @@ import {
   formatBadgeDelta,
   type ParityResponse,
   type PriceObservation,
+  type SelectorManifest,
 } from '@price-truth-checker/shared';
 import type { RunResult } from '../src/adapters/registry.js';
+import {
+  MANIFEST_REFRESH_INTERVAL_MS,
+  ManifestClient,
+  resolveManifestUrl,
+} from '../src/manifest-client.js';
 import {
   DEFAULT_PARITY_SETTINGS,
   ParityClient,
@@ -16,6 +22,7 @@ import {
 const SETTINGS_KEY = 'ptc_parity_settings_v1';
 const SLOTS_KEY = 'ptc_compare_slots_v1';
 const TAB_STATE_PREFIX = 'ptc_tab_';
+const MANIFEST_ALARM_NAME = 'ptc_manifest_refresh_24h';
 
 export interface CompareSlots {
   slotA: PriceObservation | null;
@@ -24,6 +31,25 @@ export interface CompareSlots {
 
 const memoryTabStates = new Map<number, RunResult>();
 const parityClient = new ParityClient();
+const manifestClient = new ManifestClient();
+let memoryManifest: SelectorManifest | null = null;
+
+async function refreshManifestIfDue(force = false): Promise<SelectorManifest | null> {
+  try {
+    if (!force && !(await manifestClient.isRefreshDue())) {
+      memoryManifest = await manifestClient.getCachedManifest();
+      return memoryManifest;
+    }
+    const settings = await getSettings();
+    const result = await manifestClient.syncManifest(
+      resolveManifestUrl(settings.apiBaseUrl),
+    );
+    memoryManifest = result.manifest;
+    return result.manifest;
+  } catch {
+    return memoryManifest;
+  }
+}
 
 async function getSettings(): Promise<ParitySettings> {
   try {
@@ -129,8 +155,42 @@ export default defineBackground(() => {
     // Firefox uses sidebar_action automatically
   }
 
+  // Schedule 24h signed selector manifest refresh (read-only CSS selectors + kill-switch)
+  try {
+    if (chrome.alarms?.create) {
+      chrome.alarms.create(MANIFEST_ALARM_NAME, {
+        periodInMinutes: Math.round(MANIFEST_REFRESH_INTERVAL_MS / 60_000),
+      });
+    }
+    chrome.alarms?.onAlarm?.addListener((alarm) => {
+      if (alarm?.name === MANIFEST_ALARM_NAME) {
+        void refreshManifestIfDue(true);
+      }
+    });
+  } catch {
+    // Gracefully skip if alarms API is unavailable
+  }
+
+  chrome.runtime.onInstalled?.addListener(() => {
+    void refreshManifestIfDue(true);
+  });
+  chrome.runtime.onStartup?.addListener(() => {
+    void refreshManifestIfDue(false);
+  });
+  void refreshManifestIfDue(false);
+
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const type = message?.type as string | undefined;
+
+    if (type === 'PTC_GET_MANIFEST') {
+      const load = async () => {
+        if (memoryManifest) return memoryManifest;
+        memoryManifest = await manifestClient.getCachedManifest();
+        return memoryManifest;
+      };
+      void load().then((manifest) => sendResponse({ manifest }));
+      return true;
+    }
 
     if (type === 'PTC_SCAN_RESULT') {
       const tabId = sender.tab?.id;

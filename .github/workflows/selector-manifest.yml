@@ -1,0 +1,107 @@
+name: Selector Manifest Sign & Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_path:
+        description: 'Path to candidate selector manifest JSON'
+        required: true
+        default: 'manifests/candidate.json'
+      issued_at:
+        description: 'Optional ISO-8601 UTC issued_at override'
+        required: false
+        default: ''
+      publish:
+        description: 'Upload signed manifest to Cloudflare R2/Pages when secrets are configured'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-sign:
+    runs-on: ubuntu-latest
+    environment: release-manifest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared workspace
+        run: npm run build -w shared
+
+      - name: Scan all 32+ sanitized fixtures for PII
+        run: node --experimental-strip-types scripts/scrub-fixture.ts --scan fixtures
+
+      - name: Validate candidate manifest against all 32+ fixtures
+        env:
+          PTC_CANDIDATE_MANIFEST_PATH: ${{ inputs.candidate_path }}
+        run: |
+          node --experimental-strip-types -e "
+            import fs from 'node:fs';
+            import { validateManifestShape, isSafeSelectorRecord } from './shared/dist/index.js';
+            const raw = JSON.parse(fs.readFileSync(process.env.PTC_CANDIDATE_MANIFEST_PATH, 'utf8'));
+            if (!validateManifestShape({ ...raw, signature_ed25519: '' })) {
+              throw new Error('Candidate manifest shape invalid');
+            }
+            for (const [m, e] of Object.entries(raw.merchants)) {
+              if (!e || !isSafeSelectorRecord(e.selectors)) {
+                throw new Error('Unsafe selectors for ' + m);
+              }
+            }
+            console.log('Candidate manifest shape & safety checks PASSED');
+          "
+          npx vitest run extension/test/adapters.test.ts extension/test/v02-adapters.test.ts
+
+      - name: Sign candidate manifest with Ed25519 key from protected environment
+        env:
+          MANIFEST_SIGNING_PRIVATE_KEY: ${{ secrets.MANIFEST_SIGNING_PRIVATE_KEY }}
+          MANIFEST_PUBLIC_KEY_SPKI_B64: ${{ vars.MANIFEST_PUBLIC_KEY_SPKI_B64 }}
+        run: |
+          ARGS=(--in "${{ inputs.candidate_path }}" --out dist-manifest/manifest.json --private-key-env MANIFEST_SIGNING_PRIVATE_KEY)
+          if [ -n "${{ inputs.issued_at }}" ]; then
+            ARGS+=(--issued-at "${{ inputs.issued_at }}")
+          fi
+          if [ -n "${MANIFEST_PUBLIC_KEY_SPKI_B64}" ]; then
+            ARGS+=(--public-key "${MANIFEST_PUBLIC_KEY_SPKI_B64}")
+          fi
+          node --experimental-strip-types scripts/sign-manifest.ts "${ARGS[@]}"
+
+      - name: Upload signed manifest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-selector-manifest
+          path: |
+            dist-manifest/manifest.json
+            dist-manifest/manifest.json.sha256
+
+      - name: Publish to Cloudflare Pages/R2 (requires user secrets)
+        if: ${{ inputs.publish == true }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MANIFEST_R2_BUCKET: ${{ vars.MANIFEST_R2_BUCKET }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$MANIFEST_R2_BUCKET" ]; then
+            echo "Skipping R2 upload: CLOUDFLARE_API_TOKEN or MANIFEST_R2_BUCKET not configured."
+            exit 0
+          fi
+          npx wrangler r2 object put "${MANIFEST_R2_BUCKET}/v1/selectors/manifest.json" \
+            --file dist-manifest/manifest.json \
+            --content-type "application/json; charset=utf-8" \
+            --cache-control "public, max-age=3600"
+          npx wrangler r2 object put "${MANIFEST_R2_BUCKET}/v1/selectors/manifest.json.sha256" \
+            --file dist-manifest/manifest.json.sha256 \
+            --content-type "text/plain; charset=utf-8" \
+            --cache-control "public, max-age=3600"

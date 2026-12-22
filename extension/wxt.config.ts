@@ -30,10 +30,10 @@ export default defineConfig({
       name: '__MSG_extName__',
       description: '__MSG_extDescription__',
       default_locale: 'en',
-      version: '0.2.0',
+      version: '0.3.0',
       permissions: isFirefox
-        ? ['storage', 'activeTab']
-        : ['storage', 'activeTab', 'sidePanel'],
+        ? ['storage', 'activeTab', 'alarms']
+        : ['storage', 'activeTab', 'alarms', 'sidePanel'],
       host_permissions: [...MVP_HOST_PERMISSIONS],
       action: {
         default_title: '__MSG_extName__',
@@ -45,10 +45,11 @@ export default defineConfig({
         ? {
             browser_specific_settings: {
               gecko: {
-                id: 'price-truth-checker@local.invalid',
-                strict_min_version: '128.0',
+                id: 'price-truth-checker@qjx12388.github.io',
+                strict_min_version: '140.0',
                 data_collection_permissions: {
                   required: ['none'],
+                  optional: ['technicalAndInteraction'],
                 },
               },
             },

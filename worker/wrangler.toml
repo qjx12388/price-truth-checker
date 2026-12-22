@@ -2,6 +2,7 @@ name = "price-truth-checker-parity"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
 
+# Default / local dev configuration (offline tests use node:sqlite harness)
 [[d1_databases]]
 binding = "DB"
 database_name = "price-truth-checker-parity"
@@ -9,4 +10,77 @@ database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
 [triggers]
+crons = ["0 * * * *"]
+
+# ---------------------------------------------------------------------------
+# Deployment guide (requires user Cloudflare credentials post-push):
+#   1. npx wrangler d1 create price-truth-checker-parity-staging
+#   2. npx wrangler d1 create price-truth-checker-parity-prod
+#   3. Replace the placeholder database_id UUIDs below with the real IDs.
+#   4. npx wrangler d1 migrations apply price-truth-checker-parity-staging --remote --env staging
+#   5. npx wrangler d1 migrations apply price-truth-checker-parity-prod --remote --env production
+#   6. npx wrangler secret put RATE_LIMIT_SALT --env production
+#   7. npx wrangler deploy --env staging   # smoke-test first
+#   8. npx wrangler deploy --env production
+# ---------------------------------------------------------------------------
+
+[env.staging]
+name = "price-truth-checker-parity-staging"
+vars = { ENVIRONMENT = "staging" }
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "price-truth-checker-parity-staging"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Cloudflare native Rate Limiting bindings (per-PoP; zero persistent IP logs).
+# Note: Cloudflare simple period supports 10 or 60 seconds; EphemeralRateLimiter
+# layers an additional 20/hr in-memory check and serves as offline test fallback.
+[[env.staging.ratelimits]]
+name = "RL_READ"
+namespace_id = "1001"
+
+[env.staging.ratelimits.simple]
+limit = 60
+period = 60
+
+[[env.staging.ratelimits]]
+name = "RL_WRITE"
+namespace_id = "1002"
+
+[env.staging.ratelimits.simple]
+limit = 20
+period = 60
+
+[env.staging.triggers]
+crons = ["0 * * * *"]
+
+[env.production]
+name = "price-truth-checker-parity-prod"
+vars = { ENVIRONMENT = "production" }
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "price-truth-checker-parity-prod"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[env.production.ratelimits]]
+name = "RL_READ"
+namespace_id = "2001"
+
+[env.production.ratelimits.simple]
+limit = 60
+period = 60
+
+[[env.production.ratelimits]]
+name = "RL_WRITE"
+namespace_id = "2002"
+
+[env.production.ratelimits.simple]
+limit = 20
+period = 60
+
+[env.production.triggers]
 crons = ["0 * * * *"]
