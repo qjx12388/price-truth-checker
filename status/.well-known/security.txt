@@ -1,0 +1,6 @@
+Contact: mailto:price-truth-checker@qjx12388.github.io
+Contact: https://github.com/qjx12388/price-truth-checker/security/advisories/new
+Expires: 2027-12-22T00:00:00.000Z
+Preferred-Languages: en, zh
+Canonical: https://status.price-truth-checker.app/.well-known/security.txt
+Policy: https://github.com/qjx12388/price-truth-checker/blob/main/SECURITY.md

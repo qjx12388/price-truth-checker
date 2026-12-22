@@ -1,10 +1,29 @@
-# `price-truth-checker` (v0.5.0)
+# `price-truth-checker` (v1.0.0)
 
-A bilingual (**English + `zh-CN`**), privacy-preserving browser extension (Chrome / Edge / Firefox MV3), offline mobile-quote & on-device OCR companion PWA, public adapter-health status page, B2B corporate booking-feed auditor, and Cloudflare Worker parity API that exposes **hidden checkout drip fees**, **conditional promo fine print**, and **member-vs-guest price gaps (大数据杀熟)** locally with zero auto-popups, zero affiliate tags, and zero server-side scraping.
+A bilingual (**English + `zh-CN`**), privacy-preserving browser extension (Chrome / Edge / Firefox MV3), offline mobile-quote & on-device OCR companion PWA, anti-differencing Public Price-Penalty Index (`index-web/`), public adapter-health status page, B2B corporate booking-feed auditor, and Cloudflare Worker parity API that exposes **hidden checkout drip fees**, **conditional promo fine print**, and **member-vs-guest price gaps (大数据杀熟)** locally with zero auto-popups, zero affiliate tags, and zero server-side scraping.
 
-> **Spec:** [`REQUIREMENTS.md`](./REQUIREMENTS.md) · **Plan:** [`PLAN.md`](./PLAN.md) · **v0.5 Plan:** [`plans/v0.5-plan.md`](./plans/v0.5-plan.md) · **Day-60 Dossier:** [`docs/day60-decision-dossier.md`](./docs/day60-decision-dossier.md) · **Privacy:** [`docs/privacy-policy.md`](./docs/privacy-policy.md) · **Store Disclosures:** [`docs/store-listing.md`](./docs/store-listing.md)
+> **Frozen Specs:** [`docs/COMPLIANCE-SPEC-v1.md`](./docs/COMPLIANCE-SPEC-v1.md) · [`docs/API-CONTRACT-v1.md`](./docs/API-CONTRACT-v1.md) · [`SECURITY.md`](./SECURITY.md) · [`docs/key-rotation.md`](./docs/key-rotation.md) · **Audit Readiness:** [`docs/audits/v1.0-privacy-audit-readiness.md`](./docs/audits/v1.0-privacy-audit-readiness.md) *(external sign-off pending)*  
+> **Background:** [`REQUIREMENTS.md`](./REQUIREMENTS.md) · [`plans/v1.0-plan.md`](./plans/v1.0-plan.md) · [`docs/day60-decision-dossier.md`](./docs/day60-decision-dossier.md) · [`docs/privacy-policy.md`](./docs/privacy-policy.md) · [`docs/store-listing.md`](./docs/store-listing.md)
 
-## What's New in `v0.5.0` (`D05-1`–`D05-5`)
+## What's New in `v1.0.0` (Shared Core `D10-C1..C4` + Track A `D10-A1..A3`)
+
+- **Frozen Compliance, API Contract & Security Policy (`D10-C1`, `D10-C4`):**
+  - [`docs/COMPLIANCE-SPEC-v1.md`](./docs/COMPLIANCE-SPEC-v1.md) & [`docs/API-CONTRACT-v1.md`](./docs/API-CONTRACT-v1.md) freeze the 12-field observation allow-list, 4-field health-event allow-list, 15 explicit host patterns, `k >= 30` anti-differencing floor, 24h D1 TTL, Ed25519 manifest contract, and all 4 on-disk D1 migrations (`0001`–`0004`).
+  - [`SECURITY.md`](./SECURITY.md), [`docs/key-rotation.md`](./docs/key-rotation.md), [`status/.well-known/security.txt`](./status/.well-known/security.txt), and [`docs/audits/v1.0-privacy-audit-readiness.md`](./docs/audits/v1.0-privacy-audit-readiness.md) (external auditor sign-off honestly marked pending engagement).
+- **Anti-Differencing Weekly Index & Static Dashboard (`D10-A1`):**
+  - [`shared/src/index-export.ts`](./shared/src/index-export.ts) buckets counts into `30-99` | `100-499` | `500+` (`< 30` dropped), rounds percentages to `0.1%`, and formats anonymized CSVs with zero raw rows or `parity_key`s.
+  - Worker exposes `GET /v1/index/summary?format=csv` and alias `GET /v1/index/weekly.csv` while keeping JSON `GET /v1/index/summary` (`schema_version: 2`, `min_k_anonymity: 30`) 100% backward-compatible.
+  - Static bilingual [`index-web/`](./index-web/) (`<= 35 KiB`, zero third-party CDNs/fonts, strict CSP) backed exclusively by `GET /v1/index/summary`.
+- **Offline Ed25519 Supporter Token & Local Non-Paywall Perks (`D10-A2`):**
+  - [`shared/src/supporter-token.ts`](./shared/src/supporter-token.ts) verifies unlinkable `PTS1.<b64url(JSON)>.<b64url(Sig)>` tokens containing strictly `{ tier: 'supporter', exp_yyyymm }` (rejecting any extra/PII fields, supporting key rotation, zero network calls, zero payment SDKs).
+  - CLI helper [`scripts/issue-supporter-token.ts`](./scripts/issue-supporter-token.ts) (private key via env/file only — never commit private keys!).
+  - Proof Card themes `'standard'` (free forever), `'dark'`, and `'compact'` in [`shared/src/proof-card-render.ts`](./shared/src/proof-card-render.ts) + [`extension/src/proof-canvas.ts`](./extension/src/proof-canvas.ts).
+  - Local Web Crypto `AES-GCM-256` + `PBKDF2-SHA256` Proof Card archive export/import in [`extension/src/proof-archive.ts`](./extension/src/proof-archive.ts), wired into the side panel with 100% EN/`zh_CN` parity.
+- **Nightly Fixture Canary CI & `v1.0.0` Release Check (`D10-C3`, `D10-A3`):**
+  - [`.github/workflows/nightly-canary.yml`](./.github/workflows/nightly-canary.yml) runs `npm run release:check`, fixture PII scans, Ed25519 rotation drills, and `npm audit` with **zero live merchant scraping**.
+  - Version bumped to `1.0.0` across all workspaces, MV3 manifest, and Companion SW cache (`price-truth-companion-v1.0.0-<hash>`).
+
+## Inherited `v0.5.0` Foundation (`D05-1`–`D05-5`)
 
 - **On-Device Screenshot OCR in `companion/` (`D05-1` — Zero Image Uploads):**
   - Lazy-loaded [`companion/src/ocr.ts`](./companion/src/ocr.ts): explicit user click (`"Enable Offline OCR (~12 MB)"`), in-memory grayscale/contrast + dark-mode inversion pre-processor, strictly same-origin `/ocr/` Web Worker loader, immediate `bitmap.close()` memory release, and amber `<70%` low-confidence warning forcing confirmation before Proof Card export.
@@ -36,7 +55,7 @@ A bilingual (**English + `zh-CN`**), privacy-preserving browser extension (Chrom
 ```bash
 cd projects/price-truth-checker
 npm install
-npm run release:check    # full v0.5 verification gate + Chrome/Firefox ZIPs
+npm run release:check    # full v1.0 verification gate + Chrome/Firefox ZIPs
 npm run typecheck
 npm run build
 npm test

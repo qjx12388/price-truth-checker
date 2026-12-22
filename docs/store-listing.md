@@ -1,4 +1,4 @@
-# Store Listing & Review Disclosures — `v0.3.0` (Beta)
+# Store Listing & Review Disclosures — `v1.0.0` (GA)
 
 ## 1. Metadata & Identifiers
 
@@ -6,16 +6,20 @@
 | :--- | :--- |
 | **Extension Name (EN)** | Price Truth Checker |
 | **Extension Name (`zh-CN`)** | Price Truth Checker（价格真相核查） |
-| **Version** | `0.3.0` (Beta) |
+| **Version** | `1.0.0` (General Availability) |
+| **Browser Floor** | Chrome `120+`, Edge `120+`, Firefox `128+` (`strict_min_version: 140.0` for `data_collection_permissions`) |
 | **Firefox Gecko ID** | `price-truth-checker@qjx12388.github.io` |
 | **Firefox `strict_min_version`** | `140.0` (supports `data_collection_permissions.optional`) |
 | **Firefox Data Collection** | `required: ["none"]`, `optional: ["technicalAndInteraction"]` |
-| **Chrome / Edge Archive** | `extension/.output/price-truth-checkerextension-0.3.0-chrome.zip` |
-| **Firefox Archive** | `extension/.output/price-truth-checkerextension-0.3.0-firefox.zip` |
+| **Chrome / Edge Archive** | `extension/.output/price-truth-checkerextension-1.0.0-chrome.zip` |
+| **Firefox Archive** | `extension/.output/price-truth-checkerextension-1.0.0-firefox.zip` |
+| **Compliance Spec** | `docs/COMPLIANCE-SPEC-v1.md` |
 | **Privacy Policy** | `docs/privacy-policy.md` (host on public GitHub Pages URL before submission) |
+| **Audit Readiness** | `docs/audits/v1.0-privacy-audit-readiness.md` *(external auditor sign-off pending engagement)* |
+| **Security Policy** | `SECURITY.md` + `status/.well-known/security.txt` |
 | **Status Page** | `status/index.html` |
 
-> Note: Uploading Beta archives to Chrome Web Store (Unlisted), Microsoft Edge Add-ons (Hidden), and Firefox AMO (Beta) requires maintainer store accounts and credentials post-push.
+> Note: Uploading `v1.0.0` archives to Chrome Web Store, Microsoft Edge Add-ons, and Firefox AMO (staged rollout `10% → 50% → 100%`) requires maintainer store accounts and credentials post-push.
 
 ---
 
@@ -109,5 +113,5 @@ Price Truth Checker 帮助消费者在点击付款前看清真实到手价——
 npm ci
 npm run build:firefox
 npm run zip:firefox -w extension
-# Output: extension/.output/price-truth-checkerextension-0.3.0-firefox.zip
+# Output: extension/.output/price-truth-checkerextension-1.0.0-firefox.zip
 ```

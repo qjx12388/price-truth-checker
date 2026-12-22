@@ -1,7 +1,7 @@
 # Day-60 Validation Gate & Decision Dossier
 
-> **Status: Pending Day-60 Live Data**  
-> **Release:** `v0.5.0` → Gate for `v1.0.0` Track Selection  
+> **Status: Track A Implementation Authorized — Live Day-60 Metrics Pending Post-Launch**  
+> **Release:** `v0.5.0` → `v1.0.0` (`TRACK_A_CONSUMER_GA` implementation authorized; live gate metrics pending public-beta launch)  
 > **Generated From:** `worker/scripts/day60-report.ts` + Store Dashboards + B2B Pilot Logs  
 > **Privacy Invariant:** Zero `parity_key` retained past 24 hours; zero per-user tracking SDKs.
 
@@ -9,9 +9,10 @@
 
 ## 1. Executive Decision Token
 
-- **Selected Outcome:** `TBD` (`TRACK_A_CONSUMER_GA` | `TRACK_B_B2B_PIVOT_GA` | `HOLD_REMEDIATE` | `KILL_ARCHIVE`)
-- **Decision Date:** `TBD (Day 60 post public-beta launch)`
-- **Reviewers:** `TBD`
+- **Authorized Build Track:** `TRACK_A_CONSUMER_GA` *(user-authorized for `v1.0.0` implementation on 2026-12-22; live Day-60 metrics remain `Pending` post-launch — no live telemetry fabricated)*
+- **Live Day-60 Validation Outcome:** `PENDING_LIVE_DATA` (`TRACK_A_CONSUMER_GA` | `TRACK_B_B2B_PIVOT_GA` | `HOLD_REMEDIATE` | `KILL_ARCHIVE`)
+- **Decision Date (Implementation Authorization):** `2026-12-22` (live Day-60 review `TBD` post public-beta launch)
+- **Reviewers:** Project maintainer (implementation authorization); external privacy auditor (`Pending external engagement`)
 
 ---
 
@@ -81,5 +82,5 @@ Checklist:
 
 ## 7. Sign-Off
 
-- Outcome rationale: `Pending Day-60 Live Data`
-- Follow-up action items for `v1.0.0`: `Pending Day-60 Live Data`
+- Outcome rationale: User authorized `TRACK_A_CONSUMER_GA` `v1.0.0` implementation (Shared Core `D10-C1..C4` + Track A `D10-A1..A3`) on 2026-12-22. Live Day-60 quantitative scorecard metrics above remain honestly `Pending` until post-launch telemetry is collected; external privacy audit sign-off remains `Pending external engagement`.
+- Follow-up action items for `v1.0.0`: Complete external privacy audit (`docs/audits/v1.0-privacy-audit-readiness.md`), deploy Worker + `index-web/` + external billing portal, populate maintainer Ed25519 public key rings, and record real Day-60 metrics via `worker/scripts/day60-report.ts`.

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.price-truth-checker.app; object-src 'none'; base-uri 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Price Truth Checker — Public Price-Penalty Index</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div>
+        <h1 id="title">Public Price-Penalty Index</h1>
+        <p id="subtitle" class="sub">
+          Rolling 24-hour opt-in aggregate · k &ge; 30 · Zero PII · Zero trackers
+        </p>
+      </div>
+      <div class="actions">
+        <button id="csv-btn" type="button" class="btn primary">
+          Download Weekly CSV
+        </button>
+        <button id="lang-btn" type="button" class="btn">中文</button>
+      </div>
+    </header>
+
+    <section class="framing" aria-live="polite">
+      <strong id="framing-label">
+        Observed price difference — verify dates, coupons, and terms
+      </strong>
+      <p id="framing-meta" class="meta">
+        Buckets with fewer than 30 active observations are omitted completely. Sample counts are bucketed into tiers (30-99, 100-499, 500+) to resist differencing attacks.
+      </p>
+    </section>
+
+    <section class="cards" aria-label="Index summary metadata">
+      <div class="card">
+        <div id="lbl-floor" class="label">Privacy Floor</div>
+        <div class="value">k &ge; 30</div>
+      </div>
+      <div class="card">
+        <div id="lbl-window" class="label">Window</div>
+        <div id="val-window" class="value">24h rolling</div>
+      </div>
+      <div class="card">
+        <div id="lbl-published" class="label">Published Buckets</div>
+        <div id="val-published" class="value">—</div>
+      </div>
+      <div class="card">
+        <div id="lbl-updated" class="label">Generated At (UTC)</div>
+        <div id="val-updated" class="value">—</div>
+      </div>
+    </section>
+
+    <div class="table-wrap">
+      <table aria-label="Brand-level anonymized index">
+        <thead>
+          <tr>
+            <th id="th-merchant">Merchant</th>
+            <th id="th-currency">Currency</th>
+            <th id="th-tier">Sample Tier</th>
+            <th id="th-markup">Median Markup %</th>
+            <th id="th-fee">Mandatory Fee %</th>
+            <th id="th-gap">Member vs Guest Gap %</th>
+            <th id="th-promo">Promo-Conditional %</th>
+          </tr>
+        </thead>
+        <tbody id="index-rows">
+          <tr><td colspan="7" id="loading-cell">Loading k &ge; 30 index…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="methodology">
+      <h2 id="meth-title">Methodology &amp; Limitations</h2>
+      <ul id="meth-list">
+        <li>Backed exclusively by opt-in, PII-free observations via GET /v1/index/summary (24h TTL, 300s timestamp rounding, hourly purge).</li>
+        <li>Strict k-anonymity floor (k &ge; 30): any merchant/currency bucket below 30 observations is withheld completely without displaying small counts.</li>
+        <li>Anti-differencing export: weekly CSV snapshots publish percentages rounded to 0.1% and bucketed sample tiers (30-99, 100-499, 500+) with zero raw rows or parity keys.</li>
+        <li>Observations are self-captured by participating users and do not constitute legal advice or definitive proof of individualized pricing.</li>
+      </ul>
+    </section>
+
+    <footer id="footer" class="footer">
+      Zero third-party CDNs · Zero external fonts · Zero affiliate links · Zero ads · Neutral statistical reporting
+    </footer>
+
+    <script src="./index.js" defer></script>
+  </body>
+</html>

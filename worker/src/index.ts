@@ -1,5 +1,7 @@
 import {
+  buildAntiDifferencingIndexSnapshot,
   createDefaultManifest,
+  formatWeeklyIndexCsv,
   isValidParityKey,
   MERCHANT_IDS,
   validateHealthEventPayload,
@@ -628,6 +630,7 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
     url: URL,
     env: WorkerEnv,
     nowSec: number,
+    forceCsv = false,
   ): Promise<Response> {
     const rate = await checkRateLimit(
       limiter,
@@ -646,6 +649,15 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
         { 'Retry-After': String(rate.retryAfterSec) },
       );
     }
+
+    const formatParam = url.searchParams.get('format')?.toLowerCase() ?? null;
+    if (!forceCsv && formatParam !== null && formatParam !== 'json' && formatParam !== 'csv') {
+      return jsonResponse(
+        { error: 'INVALID_FORMAT', message: 'format must be json or csv.' },
+        400,
+      );
+    }
+    const wantsCsv = forceCsv || formatParam === 'csv';
 
     const currencyParam = url.searchParams.get('currency')?.toUpperCase() ?? null;
     if (currencyParam && !/^[A-Z]{3}$/.test(currencyParam)) {
@@ -690,6 +702,26 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
       queryResult.results ?? [],
       MIN_INDEX_SAMPLE_COUNT,
     );
+
+    if (wantsCsv) {
+      const snapshot = buildAntiDifferencingIndexSnapshot(
+        brands,
+        new Date(nowSec * 1000).toISOString(),
+      );
+      const csv = formatWeeklyIndexCsv(snapshot);
+      return new Response(csv, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition':
+            'attachment; filename="price-truth-weekly-index.csv"',
+          'Cache-Control': 'public, max-age=300',
+          ...SECURITY_HEADERS,
+          ...READ_CORS_HEADERS,
+        },
+      });
+    }
+
     const payload: PublicIndexResponse = {
       schema_version: 2,
       min_k_anonymity: 30,
@@ -1049,7 +1081,13 @@ export function createWorker(options: WorkerRuntimeOptions = {}) {
         url.pathname === '/v1/index/summary'
       ) {
         routeClass = 'index';
-        response = await handleGetIndexSummary(request, url, env, nowSec);
+        response = await handleGetIndexSummary(request, url, env, nowSec, false);
+      } else if (
+        request.method === 'GET' &&
+        url.pathname === '/v1/index/weekly.csv'
+      ) {
+        routeClass = 'index';
+        response = await handleGetIndexSummary(request, url, env, nowSec, true);
       } else if (
         request.method === 'GET' &&
         url.pathname.startsWith('/v1/parity/')

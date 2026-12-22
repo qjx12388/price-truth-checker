@@ -2,6 +2,79 @@ import { formatMoneyMinor } from './money.js';
 import type { ProofCardData } from './types.js';
 
 export type ProofCardLayout = 'landscape' | 'portrait';
+export type ProofCardTheme = 'standard' | 'dark' | 'compact';
+
+interface ThemePalette {
+  background: string;
+  boxBg: string;
+  bannerBg: string;
+  accentBar: string;
+  titleColor: string;
+  primaryText: string;
+  mutedText: string;
+  subtleText: string;
+  baselineColor: string;
+  deltaPosColor: string;
+  deltaNegColor: string;
+  promoColor: string;
+  bgRgb: [number, number, number];
+  boxRgb: [number, number, number];
+  accentRgb: [number, number, number];
+}
+
+export const PROOF_CARD_THEMES: Record<ProofCardTheme, ThemePalette> = {
+  standard: {
+    background: '#0F172A',
+    boxBg: '#1E293B',
+    bannerBg: '#0B1220',
+    accentBar: '#38BDF8',
+    titleColor: '#F8FAFC',
+    primaryText: '#E2E8F0',
+    mutedText: '#CBD5E1',
+    subtleText: '#94A3B8',
+    baselineColor: '#34D399',
+    deltaPosColor: '#F87171',
+    deltaNegColor: '#34D399',
+    promoColor: '#FDE68A',
+    bgRgb: [15, 23, 42],
+    boxRgb: [30, 41, 59],
+    accentRgb: [56, 189, 248],
+  },
+  dark: {
+    background: '#020617',
+    boxBg: '#0F172A',
+    bannerBg: '#090D16',
+    accentBar: '#A78BFA',
+    titleColor: '#F8FAFC',
+    primaryText: '#E2E8F0',
+    mutedText: '#CBD5E1',
+    subtleText: '#94A3B8',
+    baselineColor: '#2DD4BF',
+    deltaPosColor: '#FB7185',
+    deltaNegColor: '#2DD4BF',
+    promoColor: '#FCD34D',
+    bgRgb: [2, 6, 23],
+    boxRgb: [15, 23, 42],
+    accentRgb: [167, 139, 250],
+  },
+  compact: {
+    background: '#111827',
+    boxBg: '#1F2937',
+    bannerBg: '#030712',
+    accentBar: '#10B981',
+    titleColor: '#F9FAFB',
+    primaryText: '#F3F4F6',
+    mutedText: '#D1D5DB',
+    subtleText: '#9CA3AF',
+    baselineColor: '#34D399',
+    deltaPosColor: '#FCA5A5',
+    deltaNegColor: '#6EE7B7',
+    promoColor: '#FDE68A',
+    bgRgb: [17, 24, 39],
+    boxRgb: [31, 41, 55],
+    accentRgb: [16, 185, 129],
+  },
+};
 
 export interface ProofCardPreset {
   layout: ProofCardLayout;
@@ -45,6 +118,7 @@ export interface ProofCardRenderPlan {
   width: number;
   height: number;
   background: string;
+  theme: ProofCardTheme;
   ops: ProofDrawOp[];
 }
 
@@ -62,122 +136,127 @@ export function getLayoutDimensions(layout: ProofCardLayout): {
 export function buildProofCardRenderPlan(
   card: ProofCardData,
   layout: ProofCardLayout = 'landscape',
+  theme: ProofCardTheme = 'standard',
 ): ProofCardRenderPlan {
   const isZh = card.locale === 'zh-CN';
   const { width, height } = getLayoutDimensions(layout);
-  const pad = layout === 'portrait' ? 64 : 56;
+  const palette = PROOF_CARD_THEMES[theme];
+  const isCompact = theme === 'compact';
+  const pad = isCompact ? 36 : layout === 'portrait' ? 64 : 56;
   const colMid = Math.floor(width / 2);
+  const scale = isCompact ? 0.88 : 1;
+  const sz = (n: number) => Math.max(12, Math.round(n * scale));
 
   const ops: ProofDrawOp[] = [
     {
       text: isZh ? '价格真相核查卡 · Price Truth Checker' : 'Price Truth Proof Card',
       x: pad,
-      y: pad + 32,
-      size: layout === 'portrait' ? 36 : 30,
+      y: pad + (isCompact ? 26 : 32),
+      size: sz(layout === 'portrait' ? 36 : 30),
       weight: 'bold',
-      color: '#F8FAFC',
+      color: palette.titleColor,
     },
     {
-      text: `${card.merchantDisplayName}  |  ${card.sourceLabel}`,
+      text: `${card.merchantDisplayName}  |  ${card.sourceLabel}${theme !== 'standard' ? `  ·  ${theme.toUpperCase()}` : ''}`,
       x: pad,
-      y: pad + 72,
-      size: 20,
-      color: '#94A3B8',
+      y: pad + (isCompact ? 58 : 72),
+      size: sz(20),
+      color: palette.subtleText,
     },
     {
-      text: card.itemLabel.slice(0, 64),
+      text: card.itemLabel.slice(0, isCompact ? 76 : 64),
       x: pad,
-      y: pad + 118,
-      size: 24,
+      y: pad + (isCompact ? 94 : 118),
+      size: sz(24),
       weight: 'bold',
-      color: '#E2E8F0',
+      color: palette.primaryText,
     },
     {
       text: `${isZh ? '标的' : 'ID'}: ${card.skuOrRouteDisplay}   ${isZh ? '日期' : 'Date'}: ${card.dateDisplay}   ${isZh ? '区域' : 'Region'}: ${card.regionDisplay}`,
       x: pad,
-      y: pad + 154,
-      size: 17,
-      color: '#94A3B8',
+      y: pad + (isCompact ? 124 : 154),
+      size: sz(17),
+      color: palette.subtleText,
     },
     {
       text: card.baseline.label,
       x: pad + 24,
-      y: pad + 224,
-      size: 22,
+      y: pad + (isCompact ? 182 : 224),
+      size: sz(22),
       weight: 'bold',
-      color: '#CBD5E1',
+      color: palette.mutedText,
     },
     {
       text: formatMoneyMinor(card.baseline.allInMinor, card.currency),
       x: pad + 24,
-      y: pad + 278,
-      size: 44,
+      y: pad + (isCompact ? 228 : 278),
+      size: sz(44),
       weight: 'bold',
-      color: '#34D399',
+      color: palette.baselineColor,
     },
     {
       text: `${isZh ? '基础价' : 'Base'}: ${formatMoneyMinor(card.baseline.baseMinor, card.currency)}`,
       x: pad + 24,
-      y: pad + 322,
-      size: 18,
-      color: '#CBD5E1',
+      y: pad + (isCompact ? 264 : 322),
+      size: sz(18),
+      color: palette.mutedText,
     },
     {
       text: `${isZh ? '必选费' : 'Fees'}: ${formatMoneyMinor(card.baseline.mandatoryFeesMinor, card.currency)}`,
       x: pad + 24,
-      y: pad + 354,
-      size: 18,
-      color: '#CBD5E1',
+      y: pad + (isCompact ? 290 : 354),
+      size: sz(18),
+      color: palette.mutedText,
     },
     {
       text: `${isZh ? '税费' : 'Tax'}: ${formatMoneyMinor(card.baseline.taxMinor, card.currency)}`,
       x: pad + 24,
-      y: pad + 386,
-      size: 18,
-      color: '#CBD5E1',
+      y: pad + (isCompact ? 316 : 386),
+      size: sz(18),
+      color: palette.mutedText,
     },
     {
       text: card.current.label,
       x: colMid + 24,
-      y: pad + 224,
-      size: 22,
+      y: pad + (isCompact ? 182 : 224),
+      size: sz(22),
       weight: 'bold',
-      color: '#CBD5E1',
+      color: palette.mutedText,
     },
     {
       text: formatMoneyMinor(card.current.allInMinor, card.currency),
       x: colMid + 24,
-      y: pad + 278,
-      size: 44,
+      y: pad + (isCompact ? 228 : 278),
+      size: sz(44),
       weight: 'bold',
-      color: card.deltaMinor > 0 ? '#F87171' : '#34D399',
+      color: card.deltaMinor > 0 ? palette.deltaPosColor : palette.deltaNegColor,
     },
     {
       text: `${isZh ? '基础价' : 'Base'}: ${formatMoneyMinor(card.current.baseMinor, card.currency)}`,
       x: colMid + 24,
-      y: pad + 322,
-      size: 18,
-      color: '#CBD5E1',
+      y: pad + (isCompact ? 264 : 322),
+      size: sz(18),
+      color: palette.mutedText,
     },
     {
       text: `${isZh ? '必选费' : 'Fees'}: ${formatMoneyMinor(card.current.mandatoryFeesMinor, card.currency)}`,
       x: colMid + 24,
-      y: pad + 354,
-      size: 18,
-      color: '#CBD5E1',
+      y: pad + (isCompact ? 290 : 354),
+      size: sz(18),
+      color: palette.mutedText,
     },
     {
       text: `${isZh ? '税费' : 'Tax'}: ${formatMoneyMinor(card.current.taxMinor, card.currency)}`,
       x: colMid + 24,
-      y: pad + 386,
-      size: 18,
-      color: '#CBD5E1',
+      y: pad + (isCompact ? 316 : 386),
+      size: sz(18),
+      color: palette.mutedText,
     },
     {
       text: `${isZh ? '差额 Delta' : 'Observed Delta'}: ${card.deltaFormatted} (${card.deltaPctFormatted})`,
       x: colMid,
-      y: pad + 474,
-      size: 32,
+      y: pad + (isCompact ? 390 : 474),
+      size: sz(32),
       weight: 'bold',
       color: card.deltaMinor > 0 ? '#FCA5A5' : '#6EE7B7',
       align: 'center',
@@ -186,56 +265,67 @@ export function buildProofCardRenderPlan(
       text: `UTC: ${card.capturedAtIso}  |  key: ${card.parityKeyPrefix}  |  v${card.extensionVersion}`,
       x: pad,
       y: height - pad - 54,
-      size: 15,
-      color: '#94A3B8',
+      size: sz(15),
+      color: palette.subtleText,
     },
     {
       text: `SHA-256: ${card.sha256Digest}`,
       x: pad,
       y: height - pad - 30,
-      size: 14,
+      size: sz(14),
       color: '#64748B',
     },
     {
       text: card.disclaimer,
       x: pad,
       y: height - pad - 6,
-      size: 14,
-      color: '#94A3B8',
+      size: sz(14),
+      color: palette.subtleText,
     },
   ];
 
-  let extraY = layout === 'portrait' ? pad + 560 : pad + 520;
+  let extraY = isCompact
+    ? pad + 440
+    : layout === 'portrait'
+      ? pad + 560
+      : pad + 520;
   if (card.promoPromise) {
     ops.push({
-      text: `${isZh ? '促销承诺' : 'Promo Promise'}: ${card.promoPromise.text.slice(0, 72)}`,
+      text: `${isZh ? '促销承诺' : 'Promo Promise'}: ${card.promoPromise.text.slice(0, isCompact ? 96 : 72)}`,
       x: pad,
       y: extraY,
-      size: 18,
-      color: '#FDE68A',
+      size: sz(18),
+      color: palette.promoColor,
     });
-    extraY += 28;
+    extraY += isCompact ? 22 : 28;
   }
 
   if (card.policyNotes && card.policyNotes.length > 0) {
-    const maxNotes = layout === 'portrait' ? 6 : 2;
+    const maxNotes = isCompact
+      ? layout === 'portrait'
+        ? 10
+        : 4
+      : layout === 'portrait'
+        ? 6
+        : 2;
     for (const note of card.policyNotes.slice(0, maxNotes)) {
       if (extraY >= height - pad - 76) break;
       ops.push({
-        text: `• ${note.slice(0, 88)}`,
+        text: `• ${note.slice(0, isCompact ? 110 : 88)}`,
         x: pad,
         y: extraY,
-        size: 15,
-        color: '#CBD5E1',
+        size: sz(15),
+        color: palette.mutedText,
       });
-      extraY += 22;
+      extraY += isCompact ? 19 : 22;
     }
   }
 
   return {
     width,
     height,
-    background: '#0F172A',
+    background: palette.background,
+    theme,
     ops,
   };
 }
@@ -288,6 +378,8 @@ export function encodeSolidCardPng(
   width: number,
   height: number,
   accentRgb: [number, number, number] = [248, 113, 113],
+  bgRgb: [number, number, number] = [15, 23, 42],
+  boxRgb: [number, number, number] = [30, 41, 59],
 ): Uint8Array {
   const stride = 1 + width * 3;
   const raw = new Uint8Array(stride * height);
@@ -303,13 +395,13 @@ export function encodeSolidCardPng(
         raw[px + 1] = accentRgb[1];
         raw[px + 2] = accentRgb[2];
       } else if (isCardBand && x > 48 && x < width - 48) {
-        raw[px] = 30;
-        raw[px + 1] = 41;
-        raw[px + 2] = 59;
+        raw[px] = boxRgb[0];
+        raw[px + 1] = boxRgb[1];
+        raw[px + 2] = boxRgb[2];
       } else {
-        raw[px] = 15;
-        raw[px + 1] = 23;
-        raw[px + 2] = 42;
+        raw[px] = bgRgb[0];
+        raw[px + 1] = bgRgb[1];
+        raw[px + 2] = bgRgb[2];
       }
     }
   }
@@ -381,21 +473,28 @@ interface Canvas2DLike {
 }
 
 function drawPlanToContext(ctx: Canvas2DLike, plan: ProofCardRenderPlan): void {
+  const palette = PROOF_CARD_THEMES[plan.theme];
+  const isCompact = plan.theme === 'compact';
   ctx.fillStyle = plan.background;
   ctx.fillRect(0, 0, plan.width, plan.height);
 
-  ctx.fillStyle = '#38BDF8';
+  ctx.fillStyle = palette.accentBar;
   ctx.fillRect(0, 0, plan.width, 8);
 
-  const pad = plan.width === 1080 ? 64 : 56;
-  const gap = 24;
+  const pad = isCompact ? 36 : plan.width === 1080 ? 64 : 56;
+  const gap = isCompact ? 16 : 24;
   const boxW = Math.floor((plan.width - pad * 2 - gap) / 2);
-  ctx.fillStyle = '#1E293B';
-  ctx.fillRect(pad, pad + 186, boxW, 230);
-  ctx.fillRect(pad + boxW + gap, pad + 186, boxW, 230);
+  ctx.fillStyle = palette.boxBg;
+  ctx.fillRect(pad, pad + (isCompact ? 150 : 186), boxW, isCompact ? 190 : 230);
+  ctx.fillRect(
+    pad + boxW + gap,
+    pad + (isCompact ? 150 : 186),
+    boxW,
+    isCompact ? 190 : 230,
+  );
 
-  ctx.fillStyle = '#0B1220';
-  ctx.fillRect(pad, pad + 432, plan.width - pad * 2, 64);
+  ctx.fillStyle = palette.bannerBg;
+  ctx.fillRect(pad, pad + (isCompact ? 356 : 432), plan.width - pad * 2, isCompact ? 52 : 64);
 
   for (const op of plan.ops) {
     ctx.font = `${op.weight === 'bold' ? '700' : '400'} ${op.size}px ${FONT_STACK}`;
@@ -408,8 +507,9 @@ function drawPlanToContext(ctx: Canvas2DLike, plan: ProofCardRenderPlan): void {
 export async function renderProofCardPng(
   card: ProofCardData,
   layout: ProofCardLayout = 'landscape',
+  theme: ProofCardTheme = 'standard',
 ): Promise<{ bytes: Uint8Array; plan: ProofCardRenderPlan }> {
-  const plan = buildProofCardRenderPlan(card, layout);
+  const plan = buildProofCardRenderPlan(card, layout, theme);
   const { width, height } = plan;
 
   if (typeof OffscreenCanvas !== 'undefined') {
@@ -442,7 +542,15 @@ export async function renderProofCardPng(
     }
   }
 
+  const palette = PROOF_CARD_THEMES[theme];
   const accent: [number, number, number] =
-    card.deltaMinor > 0 ? [248, 113, 113] : [52, 211, 153];
-  return { bytes: encodeSolidCardPng(width, height, accent), plan };
+    theme === 'standard'
+      ? card.deltaMinor > 0
+        ? [248, 113, 113]
+        : [52, 211, 153]
+      : palette.accentRgb;
+  return {
+    bytes: encodeSolidCardPng(width, height, accent, palette.bgRgb, palette.boxRgb),
+    plan,
+  };
 }

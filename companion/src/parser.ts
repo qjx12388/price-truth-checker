@@ -596,7 +596,7 @@ export async function buildCompanionProofCardInput(args: {
     regionBucket: regionBucket || 'GLOBAL',
     currency: primary.currency,
     parityKeyPrefix: parityPrefix,
-    extensionVersion: '0.5.0-companion',
+    extensionVersion: '1.0.0-companion',
     capturedAtIso,
     sourceKind: hasBaseline ? 'local_guest_snapshot' : 'drip_fee_xray',
     baseline: baselineCol,

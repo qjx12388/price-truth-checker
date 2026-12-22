@@ -4,15 +4,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scanHtmlForPii } from './scrub-fixture.ts';
 import { signSelectorManifest } from './sign-manifest.ts';
+import { signSupporterToken } from './issue-supporter-token.ts';
 import {
   createDefaultManifest,
+  getCurrentYearMonth,
   verifySelectorManifestWithKeyRing,
+  verifySupporterToken,
 } from '../shared/dist/index.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const MAX_MV3_BYTES = 2.5 * 1024 * 1024; // 2.5 MB cap
 const TARGET_EXTENSION_BYTES = 300 * 1024; // 300 KiB target (zero OCR WASM in extension)
 const MAX_STATUS_BYTES = 25 * 1024; // 25 KiB cap
+const MAX_INDEX_WEB_BYTES = 35 * 1024; // 35 KiB cap
 
 interface CheckRow {
   name: string;
@@ -193,8 +197,8 @@ function checkBundleSizes(): void {
     .readdirSync(outDir)
     .filter((f) => f.endsWith('.zip'))
     .sort();
-  const chromeZip = zips.find((f) => f.includes('chrome'));
-  const firefoxZip = zips.find((f) => f.includes('firefox'));
+  const chromeZip = zips.find((f) => f.includes('1.0.0') && f.includes('chrome'));
+  const firefoxZip = zips.find((f) => f.includes('1.0.0') && f.includes('firefox'));
 
   const checks: Array<[string, number, number]> = [
     ['chrome-mv3-dir', getDirBytes(chromeDir), MAX_MV3_BYTES],
@@ -242,7 +246,7 @@ function checkCompanionSwPrecache(): void {
     (f) => `./${path.relative(distDir, f).replace(/\\/g, '/')}`,
   );
   const allAssetsListed = assets.length > 0 && assets.every((a) => sw.includes(a));
-  const hasHashedCacheName = /CACHE_NAME = 'price-truth-companion-v0\.5\.0-[a-f0-9]{8}'/.test(sw);
+  const hasHashedCacheName = /CACHE_NAME = 'price-truth-companion-v1\.0\.0-[a-f0-9]{8}'/.test(sw);
   const hasSameOriginCsp =
     headers.includes("connect-src 'self'") &&
     headers.includes("worker-src 'self'") &&
@@ -279,6 +283,223 @@ function checkNoOcrWasmInExtension(): void {
     'extension-no-ocr-wasm',
     badFiles.length === 0 && underTarget,
     `wasmHits=${badFiles.length}, chrome=${(chromeBytes / 1024).toFixed(1)}KiB, firefox=${(firefoxBytes / 1024).toFixed(1)}KiB (target <=300KiB)`,
+  );
+}
+
+function checkIndexWeb(): void {
+  const dir = path.join(ROOT, 'index-web');
+  const required = ['index.html', 'index.js', 'styles.css', '_headers'];
+  const missing = required.filter((f) => !fs.existsSync(path.join(dir, f)));
+  const bytes = getDirBytes(dir);
+  const headers = fs.existsSync(path.join(dir, '_headers'))
+    ? fs.readFileSync(path.join(dir, '_headers'), 'utf8')
+    : '';
+  const js = fs.existsSync(path.join(dir, 'index.js'))
+    ? fs.readFileSync(path.join(dir, 'index.js'), 'utf8')
+    : '';
+  const html = fs.existsSync(path.join(dir, 'index.html'))
+    ? fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
+    : '';
+  const combined = `${headers}\n${html}\n${js}`;
+
+  const strictCsp =
+    headers.includes("script-src 'self'") &&
+    headers.includes("style-src 'self'") &&
+    headers.includes("connect-src 'self'") &&
+    !headers.includes("'unsafe-inline'");
+  const hasBilingual =
+    js.includes('Public Price-Penalty Index') &&
+    js.includes('公开价格差异指数') &&
+    js.includes('30-99') &&
+    js.includes('100-499') &&
+    js.includes('500+');
+  const bannedHits = [
+    /eval\s*\(/,
+    /new\s+Function\b/,
+    /<all_urls>/,
+    /fonts\.googleapis\.com/i,
+    /cdn\.jsdelivr\.net/i,
+    /unpkg\.com/i,
+    /n=12\b/i,
+  ].filter((re) => re.test(combined));
+  const ok =
+    missing.length === 0 &&
+    bytes > 0 &&
+    bytes <= MAX_INDEX_WEB_BYTES &&
+    strictCsp &&
+    hasBilingual &&
+    bannedHits.length === 0;
+  record(
+    'index-web-check',
+    ok,
+    `${(bytes / 1024).toFixed(1)} KiB (cap 35 KiB), missing=${missing.length}, strictCsp=${strictCsp}, bilingual=${hasBilingual}, banned=${bannedHits.length}`,
+  );
+}
+
+function checkRequiredDocsAndMigrations(): void {
+  const requiredDocs = [
+    'docs/COMPLIANCE-SPEC-v1.md',
+    'docs/API-CONTRACT-v1.md',
+    'SECURITY.md',
+    'docs/key-rotation.md',
+    'docs/audits/v1.0-privacy-audit-readiness.md',
+    'status/.well-known/security.txt',
+  ];
+  const missingDocs = requiredDocs.filter((rel) => {
+    const full = path.join(ROOT, rel);
+    return !fs.existsSync(full) || fs.statSync(full).size === 0;
+  });
+
+  const expectedMigrations = [
+    '0001_init.sql',
+    '0002_v02_merchants.sql',
+    '0003_v03_system_health.sql',
+    '0004_v05_health_counters.sql',
+  ];
+  const migrationsDir = path.join(ROOT, 'worker/migrations');
+  const actualMigrations = fs.existsSync(migrationsDir)
+    ? fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()
+    : [];
+  const migrationsExact =
+    expectedMigrations.length === actualMigrations.length &&
+    expectedMigrations.every((f, i) => f === actualMigrations[i]);
+
+  record(
+    'required-v1-docs-migrations',
+    missingDocs.length === 0 && migrationsExact,
+    `missingDocs=${missingDocs.length}${missingDocs.length ? ` (${missingDocs.join(',')})` : ''}, migrations=${actualMigrations.join(',')}`,
+  );
+}
+
+function checkHostPermissions15(): void {
+  const targets = [
+    path.join(ROOT, 'extension/.output/chrome-mv3/manifest.json'),
+    path.join(ROOT, 'extension/.output/firefox-mv3/manifest.json'),
+  ];
+  const details: string[] = [];
+  let allOk = true;
+  for (const manifestPath of targets) {
+    if (!fs.existsSync(manifestPath)) {
+      allOk = false;
+      details.push(`${path.basename(path.dirname(manifestPath))}=missing`);
+      continue;
+    }
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+      host_permissions?: string[];
+      version?: string;
+    };
+    const hosts = manifest.host_permissions ?? [];
+    const hasWildcard = hosts.some(
+      (h) => h.includes('<all_urls>') || h === '*://*/*' || h === 'http://*/*' || h === 'https://*/*',
+    );
+    const ok = hosts.length === 15 && !hasWildcard && manifest.version === '1.0.0';
+    if (!ok) allOk = false;
+    details.push(
+      `${path.basename(path.dirname(manifestPath))}=${hosts.length}hosts,v${manifest.version ?? '?'},wildcard=${hasWildcard}`,
+    );
+  }
+  record('host-permissions-15', allOk, details.join('; '));
+}
+
+function checkZeroPaymentSdks(): void {
+  const scanDirs = [
+    path.join(ROOT, 'extension/.output/chrome-mv3'),
+    path.join(ROOT, 'extension/.output/firefox-mv3'),
+    path.join(ROOT, 'companion/dist'),
+    path.join(ROOT, 'worker/dist'),
+    path.join(ROOT, 'index-web'),
+  ];
+  const sdkRe =
+    /\b(?:stripe-js|@stripe\/|checkout\.stripe\.com|js\.stripe\.com|paypal-sdk|@paypal\/|adyen-web|braintree-web|wxpay|alipay-sdk)\b/i;
+  const hits: string[] = [];
+  for (const dir of scanDirs) {
+    for (const file of collectFiles(dir, /\.(js|mjs|html|json)$/)) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (sdkRe.test(content)) {
+        hits.push(path.relative(ROOT, file));
+      }
+    }
+  }
+  const pkgPaths = [
+    'package.json',
+    'shared/package.json',
+    'extension/package.json',
+    'worker/package.json',
+    'companion/package.json',
+  ];
+  for (const rel of pkgPaths) {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const deps = Object.keys({
+      ...(pkg.dependencies ?? {}),
+      ...(pkg.devDependencies ?? {}),
+    });
+    for (const dep of deps) {
+      if (/(?:stripe|paypal|adyen|braintree|wxpay|alipay)/i.test(dep)) {
+        hits.push(`${rel}:${dep}`);
+      }
+    }
+  }
+  record(
+    'zero-payment-sdks',
+    hits.length === 0,
+    hits.length === 0 ? '0 payment SDK references' : hits.join(', '),
+  );
+}
+
+async function runSupporterTokenDrill(): Promise<void> {
+  // Ephemeral runtime keypairs only — ZERO private keys ever written to disk
+  const keyA = crypto.generateKeyPairSync('ed25519');
+  const keyB = crypto.generateKeyPairSync('ed25519');
+  const pubA = keyA.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const pubB = keyB.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const ring: [string, string] = [pubA, pubB];
+  const now = new Date('2026-12-22T00:00:00Z');
+  const currentYm = getCurrentYearMonth(now);
+  const futureYm = currentYm + 100; // Dec 2027
+  const pastYm = currentYm - 100; // Dec 2025
+
+  const tA = await signSupporterToken({ tier: 'supporter', exp_yyyymm: futureYm }, keyA.privateKey, now);
+  const okA = await verifySupporterToken(tA.token, ring, now);
+
+  const tB = await signSupporterToken({ tier: 'supporter', exp_yyyymm: futureYm }, keyB.privateKey, now);
+  const okB = await verifySupporterToken(tB.token, ring, now);
+
+  const tExp = await signSupporterToken({ tier: 'supporter', exp_yyyymm: pastYm }, keyA.privateKey);
+  const badExp = await verifySupporterToken(tExp.token, ring, now);
+
+  // Tamper signature (flip first char to mutate an actual signature byte)
+  const parts = tB.token.split('.');
+  const flippedFirst = parts[2]![0] === 'A' ? 'B' : 'A';
+  const tamperedToken = `${parts[0]}.${parts[1]}.${flippedFirst}${parts[2]!.slice(1)}`;
+  const badTamper = await verifySupporterToken(tamperedToken, ring, now);
+
+  // Inject extra PII field (unsigned payload craft)
+  const piiPayload = Buffer.from(
+    JSON.stringify({ tier: 'supporter', exp_yyyymm: futureYm, email: 'a@b.com' }),
+    'utf8',
+  ).toString('base64url');
+  const piiToken = `PTS1.${piiPayload}.${parts[2]}`;
+  const badPii = await verifySupporterToken(piiToken, ring, now);
+
+  const ok =
+    okA.ok &&
+    okA.matchedKeyIndex === 0 &&
+    okB.ok &&
+    okB.matchedKeyIndex === 1 &&
+    !badExp.ok &&
+    badExp.reason === 'expired' &&
+    !badTamper.ok &&
+    badTamper.reason === 'invalid_signature' &&
+    !badPii.ok &&
+    badPii.reason === 'pii_field_rejected';
+
+  record(
+    'ed25519-supporter-token-drill',
+    ok,
+    `keyA=${okA.ok ? okA.matchedKeyIndex : 'err'}, keyB=${okB.ok ? okB.matchedKeyIndex : 'err'}, exp=${badExp.ok ? 'allowed' : badExp.reason}, tamper=${badTamper.ok ? 'allowed' : badTamper.reason}, pii=${badPii.ok ? 'allowed' : badPii.reason}`,
   );
 }
 
@@ -343,10 +564,15 @@ async function main(): Promise<void> {
   checkFixturesPii();
   checkCompanionSwPrecache();
   checkNoOcrWasmInExtension();
+  checkIndexWeb();
+  checkRequiredDocsAndMigrations();
+  checkHostPermissions15();
+  checkZeroPaymentSdks();
   await runManifestCryptoDrill();
+  await runSupporterTokenDrill();
 
   const failed = results.filter((r) => !r.ok);
-  console.log('\n=== v0.5 Release Check Summary ===');
+  console.log('\n=== v1.0 Release Check Summary ===');
   console.log(`Passed: ${results.length - failed.length}/${results.length}`);
   if (failed.length > 0) {
     for (const f of failed) {

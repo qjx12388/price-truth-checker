@@ -7,3 +7,5 @@ export * from './proof-card.js';
 export * from './proof-card-render.js';
 export * from './b2b-audit.js';
 export * from './b2b-connectors/index.js';
+export * from './index-export.js';
+export * from './supporter-token.js';

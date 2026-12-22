@@ -1,0 +1,47 @@
+name: Nightly Fixture Canary & Compliance Audit
+
+# Zero live merchant scraping: runs strictly against sanitized static HTML fixtures,
+# ephemeral in-memory Ed25519 keypairs, and offline dependency checks.
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full v1.0 release check (typecheck, build, Vitest, zips, crypto & rotation drills)
+        run: npm run release:check
+
+      - name: Run standalone fixture PII scan
+        run: node --experimental-strip-types scripts/scrub-fixture.ts --scan fixtures
+
+      - name: Production dependency security audit
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Generate CycloneDX SBOM
+        run: npm sbom --sbom-format cyclonedx > sbom-cyclonedx.json
+
+      - name: Upload CycloneDX SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom-cyclonedx.json
+          retention-days: 30

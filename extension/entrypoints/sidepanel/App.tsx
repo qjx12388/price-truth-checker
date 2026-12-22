@@ -6,12 +6,15 @@ import {
   formatMoneyMinor,
   formatPctFromBps,
   formatSignedMoneyMinor,
+  formatYearMonth,
   renderProofCardMarkdown,
   type LocaleCode,
   type ParityResponse,
   type PriceObservation,
+  type ProofCardData,
   type ProofCardLayout,
   type ProofCardRedactions,
+  type ProofCardTheme,
 } from '@price-truth-checker/shared';
 import type { RunResult } from '../../src/adapters/registry.js';
 import { UMETRIP_OFFICIAL_URL } from '../../src/direct-links.js';
@@ -22,7 +25,18 @@ import {
   type ParitySettings,
 } from '../../src/parity-client.js';
 import { PromoPromiseStore } from '../../src/promo-store.js';
+import {
+  decryptProofArchive,
+  encryptProofArchive,
+} from '../../src/proof-archive.js';
 import { renderProofCardPng } from '../../src/proof-canvas.js';
+import {
+  clampProofCardTheme,
+  MAX_LOCAL_PROOF_HISTORY,
+  PROOF_HISTORY_STORAGE_KEY,
+  SUPPORTER_TOKEN_STORAGE_KEY,
+  verifyLocalSupporterToken,
+} from '../../src/supporter.js';
 
 interface CompareSlots {
   slotA: PriceObservation | null;
@@ -46,6 +60,15 @@ export function App() {
     maskStoreName: false,
     maskRegion: false,
   });
+  const [cardTheme, setCardTheme] = useState<ProofCardTheme>('standard');
+  const [supporterInput, setSupporterInput] = useState<string>('');
+  const [supporterActive, setSupporterActive] = useState<boolean>(false);
+  const [supporterExp, setSupporterExp] = useState<string>('');
+  const [supporterNoticeKey, setSupporterNoticeKey] = useState<string>(
+    'supporterStatusInactive',
+  );
+  const [archivePassphrase, setArchivePassphrase] = useState<string>('');
+  const [proofHistory, setProofHistory] = useState<ProofCardData[]>([]);
 
   useEffect(() => {
     chrome.runtime.sendMessage({ type: 'PTC_GET_ACTIVE_STATE' }, (res) => {
@@ -60,6 +83,41 @@ export function App() {
       void chrome.runtime.lastError;
       if (res?.settings) setSettings(res.settings as ParitySettings);
     });
+    try {
+      chrome.storage?.local?.get(
+        [SUPPORTER_TOKEN_STORAGE_KEY, PROOF_HISTORY_STORAGE_KEY],
+        (res) => {
+          void chrome.runtime.lastError;
+          const savedToken = res?.[SUPPORTER_TOKEN_STORAGE_KEY];
+          if (typeof savedToken === 'string' && savedToken.trim()) {
+            setSupporterInput(savedToken);
+            void verifyLocalSupporterToken(savedToken).then((out) => {
+              if (out.ok) {
+                setSupporterActive(true);
+                setSupporterExp(formatYearMonth(out.payload.exp_yyyymm));
+                setSupporterNoticeKey('supporterStatusActive');
+              } else {
+                setSupporterActive(false);
+                setSupporterExp('');
+                setSupporterNoticeKey(
+                  out.reason === 'pii_field_rejected'
+                    ? 'supporterStatusPiiRejected'
+                    : out.reason === 'empty_key_ring'
+                      ? 'supporterStatusNoKey'
+                      : 'supporterStatusInvalid',
+                );
+              }
+            });
+          }
+          const savedHist = res?.[PROOF_HISTORY_STORAGE_KEY];
+          if (Array.isArray(savedHist)) {
+            setProofHistory(savedHist as ProofCardData[]);
+          }
+        },
+      );
+    } catch {
+      // Ignore storage unavailable in tests
+    }
   }, []);
 
   const primary = scan?.observations[0] ?? null;
@@ -228,7 +286,7 @@ export function App() {
       regionBucket: settings.regionBucket,
       currency: primary.allInPrice.currency,
       parityKeyPrefix: parityKey.slice(0, 12),
-      extensionVersion: '0.5.0',
+      extensionVersion: '1.0.0',
       capturedAtIso: new Date().toISOString(),
       sourceKind: hasSlots ? 'local_guest_snapshot' : 'drip_fee_xray',
       baseline: baselineCol,
@@ -240,19 +298,104 @@ export function App() {
     });
   };
 
+  const persistHistory = (cards: ProofCardData[]) => {
+    const trimmed = cards.slice(-MAX_LOCAL_PROOF_HISTORY);
+    setProofHistory(trimmed);
+    try {
+      void chrome.storage?.local?.set({ [PROOF_HISTORY_STORAGE_KEY]: trimmed });
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleVerifySupporter = async () => {
+    const token = supporterInput.trim();
+    if (!token) return;
+    const out = await verifyLocalSupporterToken(token);
+    if (out.ok) {
+      setSupporterActive(true);
+      setSupporterExp(formatYearMonth(out.payload.exp_yyyymm));
+      setSupporterNoticeKey('supporterStatusActive');
+      try {
+        void chrome.storage?.local?.set({ [SUPPORTER_TOKEN_STORAGE_KEY]: token });
+      } catch {
+        // Ignore
+      }
+    } else {
+      setSupporterActive(false);
+      setSupporterExp('');
+      setCardTheme('standard');
+      setSupporterNoticeKey(
+        out.reason === 'pii_field_rejected'
+          ? 'supporterStatusPiiRejected'
+          : out.reason === 'empty_key_ring'
+            ? 'supporterStatusNoKey'
+            : 'supporterStatusInvalid',
+      );
+    }
+  };
+
+  const handleClearSupporter = () => {
+    setSupporterInput('');
+    setSupporterActive(false);
+    setSupporterExp('');
+    setCardTheme('standard');
+    setSupporterNoticeKey('supporterStatusInactive');
+    try {
+      void chrome.storage?.local?.remove(SUPPORTER_TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
   const handleExportPng = async (layout: ProofCardLayout = 'landscape') => {
     const card = await buildCurrentProofCard();
     if (!card) return;
-    const { bytes } = await renderProofCardPng(card, layout);
+    persistHistory([...proofHistory, card]);
+    const activeTheme = clampProofCardTheme(cardTheme, supporterActive);
+    const { bytes } = await renderProofCardPng(card, layout, activeTheme);
     const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
       type: 'image/png',
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `price-truth-${card.merchant}-${layout}-${Date.now()}.png`;
+    a.download = `price-truth-${card.merchant}-${layout}-${activeTheme}-${Date.now()}.png`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportArchive = async () => {
+    try {
+      const current = await buildCurrentProofCard();
+      const cards = current ? [...proofHistory, current] : [...proofHistory];
+      if (current) persistHistory(cards);
+      const envelope = await encryptProofArchive(cards, archivePassphrase);
+      const blob = new Blob([JSON.stringify(envelope, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `price-truth-archive-${Date.now()}.ptc-archive.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showNotice(t(locale, 'archiveExported'));
+    } catch {
+      showNotice(t(locale, 'archiveError'));
+    }
+  };
+
+  const handleImportArchive = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = await decryptProofArchive(text, archivePassphrase);
+      persistHistory([...proofHistory, ...imported]);
+      showNotice(`${t(locale, 'archiveImported')} (${imported.length})`);
+    } catch {
+      showNotice(t(locale, 'archiveError'));
+    }
   };
 
   const handleCopyMarkdown = async () => {
@@ -740,6 +883,30 @@ export function App() {
             />
             <span>{t(locale, 'redactRegion')}</span>
           </label>
+          <div class="row">
+            <label for="card-theme-select">{t(locale, 'labelCardTheme')}</label>
+            <select
+              id="card-theme-select"
+              class="select"
+              value={clampProofCardTheme(cardTheme, supporterActive)}
+              onChange={(e) =>
+                setCardTheme(
+                  clampProofCardTheme(
+                    (e.currentTarget as HTMLSelectElement).value as ProofCardTheme,
+                    supporterActive,
+                  ),
+                )
+              }
+            >
+              <option value="standard">{t(locale, 'themeStandard')}</option>
+              <option value="dark" disabled={!supporterActive}>
+                {t(locale, 'themeDark')}
+              </option>
+              <option value="compact" disabled={!supporterActive}>
+                {t(locale, 'themeCompact')}
+              </option>
+            </select>
+          </div>
           <div class="btn-grid">
             <button
               type="button"
@@ -760,6 +927,73 @@ export function App() {
           </div>
         </section>
       )}
+
+      <section class="card">
+        <details>
+          <summary class="summary-toggle">
+            {t(locale, 'supporterSectionTitle')}
+          </summary>
+          <div class="details-body">
+            <p class="muted">{t(locale, 'supporterDesc')}</p>
+            <p class="muted">
+              {t(locale, supporterNoticeKey)}
+              {supporterActive && supporterExp ? ` ${supporterExp}` : ''}
+            </p>
+            <input
+              type="text"
+              class="text-input"
+              value={supporterInput}
+              placeholder={t(locale, 'supporterPlaceholder')}
+              onInput={(e) =>
+                setSupporterInput((e.currentTarget as HTMLInputElement).value)
+              }
+            />
+            <div class="row">
+              <button
+                type="button"
+                onClick={() => void handleVerifySupporter()}
+              >
+                {t(locale, 'btnVerifySupporter')}
+              </button>
+              <button type="button" onClick={handleClearSupporter}>
+                {t(locale, 'btnClearSupporter')}
+              </button>
+            </div>
+            <h2>{t(locale, 'archiveTitle')}</h2>
+            <input
+              type="password"
+              class="text-input"
+              value={archivePassphrase}
+              placeholder={t(locale, 'archivePassphrasePlaceholder')}
+              onInput={(e) =>
+                setArchivePassphrase((e.currentTarget as HTMLInputElement).value)
+              }
+            />
+            <div class="btn-grid">
+              <button
+                type="button"
+                disabled={!supporterActive}
+                onClick={() => void handleExportArchive()}
+              >
+                {t(locale, 'btnExportArchive')} ({proofHistory.length})
+              </button>
+              <label class={`file-btn${!supporterActive ? ' disabled' : ''}`}>
+                <span>{t(locale, 'btnImportArchive')}</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  disabled={!supporterActive}
+                  onChange={(e) => {
+                    const input = e.currentTarget as HTMLInputElement;
+                    void handleImportArchive(input.files?.[0]);
+                    input.value = '';
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        </details>
+      </section>
 
       <footer class="footer">{t(locale, 'footerPrivacyNote')}</footer>
     </main>
