@@ -21,6 +21,6 @@
   "devDependencies": {
     "@preact/preset-vite": "^2.10.1",
     "@types/chrome": "^0.0.312",
-    "wxt": "^0.20.6"
+    "wxt": "^0.21.5"
   }
 }
