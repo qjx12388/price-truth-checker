@@ -68,6 +68,7 @@ function scanBuiltOutputs(): void {
   const dirs = [
     path.join(ROOT, 'extension/.output/chrome-mv3'),
     path.join(ROOT, 'extension/.output/firefox-mv3'),
+    path.join(ROOT, 'extension/.output/safari-mv3'),
     path.join(ROOT, 'companion/dist'),
     path.join(ROOT, 'worker/dist'),
   ];
@@ -188,6 +189,7 @@ function checkFixturesPii(): void {
 function checkBundleSizes(): void {
   const chromeDir = path.join(ROOT, 'extension/.output/chrome-mv3');
   const firefoxDir = path.join(ROOT, 'extension/.output/firefox-mv3');
+  const safariDir = path.join(ROOT, 'extension/.output/safari-mv3');
   const companionDist = path.join(ROOT, 'companion/dist');
   const workerDist = path.join(ROOT, 'worker/dist');
   const statusDir = path.join(ROOT, 'status');
@@ -199,10 +201,12 @@ function checkBundleSizes(): void {
     .sort();
   const chromeZip = zips.find((f) => f.includes('1.0.0') && f.includes('chrome'));
   const firefoxZip = zips.find((f) => f.includes('1.0.0') && f.includes('firefox'));
+  const safariZip = zips.find((f) => f.includes('1.0.0') && f.includes('safari'));
 
   const checks: Array<[string, number, number]> = [
     ['chrome-mv3-dir', getDirBytes(chromeDir), MAX_MV3_BYTES],
     ['firefox-mv3-dir', getDirBytes(firefoxDir), MAX_MV3_BYTES],
+    ['safari-mv3-dir', getDirBytes(safariDir), MAX_MV3_BYTES],
     ['companion-dist', getDirBytes(companionDist), MAX_MV3_BYTES],
     ['worker-dist', getDirBytes(workerDist), MAX_MV3_BYTES],
     ['status-page', getDirBytes(statusDir), MAX_STATUS_BYTES],
@@ -221,6 +225,13 @@ function checkBundleSizes(): void {
       MAX_MV3_BYTES,
     ]);
   }
+  if (safariZip) {
+    checks.push([
+      'safari-zip',
+      fs.statSync(path.join(outDir, safariZip)).size,
+      MAX_MV3_BYTES,
+    ]);
+  }
 
   for (const [label, size, cap] of checks) {
     record(
@@ -231,8 +242,8 @@ function checkBundleSizes(): void {
   }
   record(
     'zips-generated',
-    Boolean(chromeZip && firefoxZip),
-    `chrome=${chromeZip ?? 'missing'}, firefox=${firefoxZip ?? 'missing'}`,
+    Boolean(chromeZip && firefoxZip && safariZip),
+    `chrome=${chromeZip ?? 'missing'}, firefox=${firefoxZip ?? 'missing'}, safari=${safariZip ?? 'missing'}`,
   );
 }
 
@@ -265,6 +276,7 @@ function checkNoOcrWasmInExtension(): void {
   const dirs = [
     path.join(ROOT, 'extension/.output/chrome-mv3'),
     path.join(ROOT, 'extension/.output/firefox-mv3'),
+    path.join(ROOT, 'extension/.output/safari-mv3'),
   ];
   const badFiles: string[] = [];
   for (const dir of dirs) {
@@ -274,15 +286,18 @@ function checkNoOcrWasmInExtension(): void {
   }
   const chromeBytes = getDirBytes(dirs[0]!);
   const firefoxBytes = getDirBytes(dirs[1]!);
+  const safariBytes = getDirBytes(dirs[2]!);
   const underTarget =
     chromeBytes > 0 &&
     chromeBytes <= TARGET_EXTENSION_BYTES &&
     firefoxBytes > 0 &&
-    firefoxBytes <= TARGET_EXTENSION_BYTES;
+    firefoxBytes <= TARGET_EXTENSION_BYTES &&
+    safariBytes > 0 &&
+    safariBytes <= TARGET_EXTENSION_BYTES;
   record(
     'extension-no-ocr-wasm',
     badFiles.length === 0 && underTarget,
-    `wasmHits=${badFiles.length}, chrome=${(chromeBytes / 1024).toFixed(1)}KiB, firefox=${(firefoxBytes / 1024).toFixed(1)}KiB (target <=300KiB)`,
+    `wasmHits=${badFiles.length}, chrome=${(chromeBytes / 1024).toFixed(1)}KiB, firefox=${(firefoxBytes / 1024).toFixed(1)}KiB, safari=${(safariBytes / 1024).toFixed(1)}KiB (target <=300KiB)`,
   );
 }
 
@@ -375,6 +390,7 @@ function checkHostPermissions15(): void {
   const targets = [
     path.join(ROOT, 'extension/.output/chrome-mv3/manifest.json'),
     path.join(ROOT, 'extension/.output/firefox-mv3/manifest.json'),
+    path.join(ROOT, 'extension/.output/safari-mv3/manifest.json'),
   ];
   const details: string[] = [];
   let allOk = true;
@@ -401,10 +417,36 @@ function checkHostPermissions15(): void {
   record('host-permissions-15', allOk, details.join('; '));
 }
 
+function checkSafariManifest(): void {
+  const manifestPath = path.join(ROOT, 'extension/.output/safari-mv3/manifest.json');
+  if (!fs.existsSync(manifestPath)) {
+    record('safari-manifest-check', false, 'safari-mv3/manifest.json missing');
+    return;
+  }
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+    manifest_version?: number;
+    permissions?: string[];
+    side_panel?: unknown;
+    action?: { default_popup?: string };
+  };
+  const perms = manifest.permissions ?? [];
+  const ok =
+    manifest.manifest_version === 3 &&
+    manifest.action?.default_popup === 'popup.html' &&
+    manifest.side_panel === undefined &&
+    !perms.includes('sidePanel');
+  record(
+    'safari-manifest-check',
+    ok,
+    `mv=${manifest.manifest_version ?? '?'}, popup=${manifest.action?.default_popup ?? 'missing'}, side_panel=${manifest.side_panel === undefined ? 'none' : 'present'}, sidePanelPerm=${perms.includes('sidePanel')}`,
+  );
+}
+
 function checkZeroPaymentSdks(): void {
   const scanDirs = [
     path.join(ROOT, 'extension/.output/chrome-mv3'),
     path.join(ROOT, 'extension/.output/firefox-mv3'),
+    path.join(ROOT, 'extension/.output/safari-mv3'),
     path.join(ROOT, 'companion/dist'),
     path.join(ROOT, 'worker/dist'),
     path.join(ROOT, 'index-web'),
@@ -557,6 +599,7 @@ async function main(): Promise<void> {
   runNpm(['test'], 'test');
   runNpm(['run', 'zip:chrome', '-w', 'extension'], 'zip:chrome');
   runNpm(['run', 'zip:firefox', '-w', 'extension'], 'zip:firefox');
+  runNpm(['run', 'zip:safari', '-w', 'extension'], 'zip:safari');
 
   checkBundleSizes();
   scanBuiltOutputs();
@@ -567,6 +610,7 @@ async function main(): Promise<void> {
   checkIndexWeb();
   checkRequiredDocsAndMigrations();
   checkHostPermissions15();
+  checkSafariManifest();
   checkZeroPaymentSdks();
   await runManifestCryptoDrill();
   await runSupporterTokenDrill();
