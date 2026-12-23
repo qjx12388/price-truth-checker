@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "release": "1.0.0",
+  "release": "1.1.1",
   "generated_at": "2026-12-22T00:00:00Z",
   "api_base_url": "https://api.price-truth-checker.app",
   "surfaces": [
@@ -87,7 +87,7 @@
     {
       "id": "companion",
       "name": "Companion PWA (Offline)",
-      "version": "1.0.0",
+      "version": "1.1.1",
       "status": "CALIBRATED",
       "fixtures_passed": 12,
       "fixtures_total": 12,

@@ -304,7 +304,7 @@ export function App() {
       regionBucket: settings.regionBucket,
       currency: primary.allInPrice.currency,
       parityKeyPrefix: parityKey.slice(0, 12),
-      extensionVersion: '1.0.0',
+      extensionVersion: '1.1.1',
       capturedAtIso: new Date().toISOString(),
       sourceKind: hasSlots ? 'local_guest_snapshot' : 'drip_fee_xray',
       baseline: baselineCol,

@@ -14,6 +14,12 @@ import {
 } from '../shared/dist/index.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
+const PKG_VERSION = (
+  JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
+    version: string;
+  }
+).version;
+const ESCAPED_PKG_VERSION = PKG_VERSION.replace(/\./g, '\\.');
 const MAX_MV3_BYTES = 2.5 * 1024 * 1024; // 2.5 MB cap
 const TARGET_EXTENSION_BYTES = 300 * 1024; // 300 KiB target (zero OCR WASM in extension)
 const MAX_STATUS_BYTES = 25 * 1024; // 25 KiB cap
@@ -200,9 +206,9 @@ function checkBundleSizes(): void {
     .readdirSync(outDir)
     .filter((f) => f.endsWith('.zip'))
     .sort();
-  const chromeZip = zips.find((f) => f.includes('1.0.0') && f.includes('chrome'));
-  const firefoxZip = zips.find((f) => f.includes('1.0.0') && f.includes('firefox'));
-  const safariZip = zips.find((f) => f.includes('1.0.0') && f.includes('safari'));
+  const chromeZip = zips.find((f) => f.includes(PKG_VERSION) && f.includes('chrome'));
+  const firefoxZip = zips.find((f) => f.includes(PKG_VERSION) && f.includes('firefox'));
+  const safariZip = zips.find((f) => f.includes(PKG_VERSION) && f.includes('safari'));
 
   const checks: Array<[string, number, number]> = [
     ['chrome-mv3-dir', getDirBytes(chromeDir), MAX_MV3_BYTES],
@@ -258,7 +264,9 @@ function checkCompanionSwPrecache(): void {
     (f) => `./${path.relative(distDir, f).replace(/\\/g, '/')}`,
   );
   const allAssetsListed = assets.length > 0 && assets.every((a) => sw.includes(a));
-  const hasHashedCacheName = /CACHE_NAME = 'price-truth-companion-v1\.0\.0-[a-f0-9]{8}'/.test(sw);
+  const hasHashedCacheName = new RegExp(
+    `CACHE_NAME = 'price-truth-companion-v${ESCAPED_PKG_VERSION}-[a-f0-9]{8}'`,
+  ).test(sw);
   const hasSameOriginCsp =
     headers.includes("connect-src 'self'") &&
     headers.includes("worker-src 'self'") &&
@@ -409,7 +417,7 @@ function checkHostPermissions15(): void {
     const hasWildcard = hosts.some(
       (h) => h.includes('<all_urls>') || h === '*://*/*' || h === 'http://*/*' || h === 'https://*/*',
     );
-    const ok = hosts.length === 15 && !hasWildcard && manifest.version === '1.0.0';
+    const ok = hosts.length === 15 && !hasWildcard && manifest.version === PKG_VERSION;
     if (!ok) allOk = false;
     details.push(
       `${path.basename(path.dirname(manifestPath))}=${hosts.length}hosts,v${manifest.version ?? '?'},wildcard=${hasWildcard}`,

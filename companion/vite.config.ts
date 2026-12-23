@@ -4,7 +4,7 @@ import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 
-const PKG_VERSION = '1.0.0';
+const PKG_VERSION = '1.1.1';
 
 function collectAssetFiles(distDir: string, subdir = 'assets'): string[] {
   const target = path.join(distDir, subdir);

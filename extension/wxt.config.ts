@@ -31,7 +31,7 @@ export default defineConfig({
       name: '__MSG_extName__',
       description: '__MSG_extDescription__',
       default_locale: 'en',
-      version: '1.0.0',
+      version: '1.1.1',
       icons: {
         16: 'icons/16.png',
         32: 'icons/32.png',

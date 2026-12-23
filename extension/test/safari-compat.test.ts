@@ -20,7 +20,7 @@ describe('Safari Web Extension compatibility & manifest invariants', () => {
     }) as Record<string, unknown>;
 
     expect(safariManifest.default_locale).toBe('en');
-    expect(safariManifest.version).toBe('1.0.0');
+    expect(safariManifest.version).toBe('1.1.1');
     expect(safariManifest.permissions).toEqual(['storage', 'activeTab', 'alarms']);
     expect(safariManifest.permissions).not.toContain('sidePanel');
     expect(safariManifest.host_permissions).toEqual([...MVP_HOST_PERMISSIONS]);

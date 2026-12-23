@@ -1,4 +1,4 @@
-const CACHE_NAME = 'price-truth-companion-v1.0.0-dev';
+const CACHE_NAME = 'price-truth-companion-v1.1.1-dev';
 const OCR_CACHE_NAME = 'price-truth-companion-ocr-v1';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
