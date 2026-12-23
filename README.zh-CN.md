@@ -1,4 +1,4 @@
-# `price-truth-checker` (v1.0.0)
+# `price-truth-checker` (v1.1.1)
 
 > **语言：** [English](./README.md) · **简体中文** · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Español](./README.es.md)
 
@@ -28,10 +28,10 @@
 
 ## 使用示例
 
-### 1. 运行完整 `v1.0.0` 发布校验
+### 1. 运行完整 `v1.1.1` 发布校验
 ```bash
 npm install
-npm run release:check    # 类型检查、构建、89 项 Vitest、PII 扫描、体积/CSP/权限与 Ed25519 演练
+npm run release:check    # 类型检查、构建、90 项 Vitest、SW 启动检查、PII 扫描、体积/CSP/权限与 Ed25519 演练
 ```
 
 ### 2. 构建并本地加载浏览器扩展
@@ -43,6 +43,10 @@ npm run build:safari:xcode   # 在 safari/ 生成 macOS + iOS/iPadOS 通用 Xcod
 ```
 
 > **Safari 说明：** 本地调试可通过 Xcode 与 **Safari → 设置 → 开发者 → 允许未签名的扩展** 免费运行；公开发布（Mac/iOS App Store 或 Developer ID 公证）需使用 Apple Developer 账号进行签名。
+
+## 预编译多平台发布（`v1.1.1`）
+
+前往 [GitHub Releases](https://github.com/qjx12388/price-truth-checker/releases) 下载 `SHA256SUMS.txt` 与全部平台包：Chrome/Edge/Firefox/Safari MV3 扩展压缩包、`PriceTruthChecker-Safari-1.1.1-macos-universal.dmg`（`arm64` + `x86_64`）、iOS/macOS Xcode 工程包、Companion PWA、Index Web、Status Page、B2B CLI 与 Worker 包。
 
 ### 3. 本地预览伴侣 PWA、公开指数与状态页
 ```bash

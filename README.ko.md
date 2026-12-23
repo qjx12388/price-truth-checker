@@ -1,4 +1,4 @@
-# `price-truth-checker` (v1.0.0)
+# `price-truth-checker` (v1.1.1)
 
 > **Languages:** [English](./README.md) · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · **한국어** · [Español](./README.es.md)
 
@@ -29,7 +29,7 @@
 ## 예제
 
 ```bash
-# 1. 전체 v1.0.0 검증 게이트 실행 (타입체크, 빌드, 89개 Vitest, PII 검사, Ed25519 드릴)
+# 1. 전체 v1.1.1 검증 게이트 실행 (타입체크, 빌드, 90개 Vitest, SW 부팅, PII 검사, Ed25519 드릴)
 npm install && npm run release:check
 
 # 2. 브라우저 확장 빌드 및 로컬 로드
@@ -57,3 +57,4 @@ node --experimental-strip-types scripts/issue-supporter-token.ts --exp 202712 --
 - 감사 준비/의사결정 기록: [`docs/audits/v1.0-privacy-audit-readiness.md`](docs/audits/v1.0-privacy-audit-readiness.md) · [`docs/day60-decision-dossier.md`](docs/day60-decision-dossier.md) · [`docs/privacy-policy.md`](docs/privacy-policy.md)
 - 핵심 보장: 명시적 **15개** 호스트 권한(`<all_urls>` 없음), 확장 내 OCR WASM·결제 SDK·`eval` 제로, 옵트아웃 시 외부 전송 엄격히 `0`바이트.
 - Safari 참고: 로컬 테스트는 Safari 개발자 모드의 서명되지 않은 확장 허용으로 무료 실행되며, App Store 배포·공증에는 Apple Developer Program 서명이 필요합니다.
+- 사전 빌드 배포(`v1.1.1`): [GitHub Releases](https://github.com/qjx12388/price-truth-checker/releases)에서 Chrome/Firefox/Safari MV3, macOS 유니버설 Safari `.dmg`, Xcode 프로젝트, Companion PWA, Index Web, Status, B2B CLI, Worker 및 `SHA256SUMS.txt`를 받을 수 있습니다.

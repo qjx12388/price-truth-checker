@@ -1,4 +1,4 @@
-# `price-truth-checker` (v1.0.0)
+# `price-truth-checker` (v1.1.1)
 
 > **Languages:** **English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Español](./README.es.md)
 
@@ -31,10 +31,10 @@ Online travel, delivery, ticketing, and retail platforms frequently obscure tota
 
 ## Examples
 
-### 1. Run Full `v1.0.0` Verification Gate
+### 1. Run Full `v1.1.1` Verification Gate
 ```bash
 npm install
-npm run release:check    # typecheck, builds, 89 Vitest tests, PII scan, size/CSP/host checks, Ed25519 drills
+npm run release:check    # typecheck, builds, 90 Vitest tests, SW boot, PII scan, size/CSP/host checks, Ed25519 drills
 ```
 
 ### 2. Build & Load Browser Extensions Locally
@@ -46,6 +46,15 @@ npm run build:safari:xcode   # generates universal macOS + iOS/iPadOS Xcode wrap
 ```
 
 > **Safari note:** The generated Xcode container (`safari/Price Truth Checker/Price Truth Checker.xcodeproj`) runs locally for free via **Safari → Settings → Developer → Allow Unsigned Extensions**. Public distribution (Mac/iOS App Store or Developer ID notarization) requires an Apple Developer Program membership to sign the container app.
+
+## Pre-Built Multi-Platform Releases (`v1.1.1`)
+
+Download versioned archives and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/qjx12388/price-truth-checker/releases):
+
+- **Browser Extensions (MV3):** `price-truth-checker-1.1.1-chrome-mv3.zip`, `price-truth-checker-1.1.1-firefox-mv3.zip`, `price-truth-checker-1.1.1-safari-mv3.zip`
+- **Safari macOS & iOS:** `PriceTruthChecker-Safari-1.1.1-macos-universal.dmg` (`arm64` + `x86_64`), `price-truth-checker-1.1.1-safari-xcode-project.zip`
+- **Web, CLI & Worker:** `price-truth-checker-1.1.1-companion-pwa.{tar.gz,zip}`, `price-truth-checker-1.1.1-index-web.tar.gz`, `price-truth-checker-1.1.1-status-page.tar.gz`, `price-truth-checker-1.1.1-b2b-cli.{tar.gz,zip}`, `price-truth-checker-1.1.1-worker.tar.gz`
+- **Checksums:** `SHA256SUMS.txt`
 
 ### 3. Preview Companion PWA, Index Dashboard & Status Page
 ```bash

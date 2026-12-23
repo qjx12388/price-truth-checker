@@ -1,4 +1,4 @@
-# `price-truth-checker` (v1.0.0)
+# `price-truth-checker` (v1.1.1)
 
 > **Languages:** [English](./README.md) · [简体中文](./README.zh-CN.md) · **日本語** · [한국어](./README.ko.md) · [Español](./README.es.md)
 
@@ -29,7 +29,7 @@
 ## 使用例
 
 ```bash
-# 1. v1.0.0 総合検証ゲートを実行（型検査・ビルド・89件Vitest・PII検査・Ed25519演習）
+# 1. v1.1.1 総合検証ゲートを実行（型検査・ビルド・90件Vitest・SW起動・PII検査・Ed25519演習）
 npm install && npm run release:check
 
 # 2. 拡張機能をビルドしてローカル読み込み
@@ -57,3 +57,4 @@ node --experimental-strip-types scripts/issue-supporter-token.ts --exp 202712 --
 - 監査準備・決定記録：[`docs/audits/v1.0-privacy-audit-readiness.md`](docs/audits/v1.0-privacy-audit-readiness.md) · [`docs/day60-decision-dossier.md`](docs/day60-decision-dossier.md) · [`docs/privacy-policy.md`](docs/privacy-policy.md)
 - 保証事項：明示的 **15** ホスト権限のみ（`<all_urls>` なし）、拡張機能内の OCR WASM / 決済 SDK / `eval` ゼロ、オプトアウト時は外部送信厳密に `0` バイト。
 - Safari 配布注記：ローカル検証は Developer Mode（未署名拡張の許可）で無料。App Store 配布・公証には Apple Developer Program 署名が必要です。
+- 配布物（`v1.1.1`）：[GitHub Releases](https://github.com/qjx12388/price-truth-checker/releases) から Chrome / Firefox / Safari MV3、macOS ユニバーサル Safari `.dmg`、Xcode プロジェクト、Companion PWA、Index Web、Status、B2B CLI、Worker および `SHA256SUMS.txt` を取得できます。

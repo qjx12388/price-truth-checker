@@ -1,4 +1,4 @@
-# `price-truth-checker` (v1.0.0)
+# `price-truth-checker` (v1.1.1)
 
 > **Languages:** [English](./README.md) · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · **Español**
 
@@ -29,7 +29,7 @@ Las plataformas de viajes, delivery, entradas y comercio electrónico suelen ocu
 ## Ejemplos
 
 ```bash
-# 1. Ejecutar toda la compuerta v1.0.0 (tipos, build, 89 tests Vitest, escaneo PII y Ed25519)
+# 1. Ejecutar toda la compuerta v1.1.1 (tipos, build, 90 tests Vitest, inicio SW, escaneo PII y Ed25519)
 npm install && npm run release:check
 
 # 2. Compilar y cargar extensiones localmente
@@ -57,3 +57,4 @@ node --experimental-strip-types scripts/issue-supporter-token.ts --exp 202712 --
 - Auditoría y decisiones: [`docs/audits/v1.0-privacy-audit-readiness.md`](docs/audits/v1.0-privacy-audit-readiness.md) · [`docs/day60-decision-dossier.md`](docs/day60-decision-dossier.md) · [`docs/privacy-policy.md`](docs/privacy-policy.md)
 - Garantías: exactamente **15** permisos de host explícitos (cero `<all_urls>`), cero OCR WASM / SDKs de pago / `eval` en la extensión y exactamente `0` bytes salientes cuando el usuario no activa la compartición.
 - Nota de Safari: las pruebas locales funcionan gratis en modo desarrollador (extensiones sin firmar); la distribución pública (App Store / notarización Developer ID) requiere firma de Apple Developer Program.
+- Descargas (`v1.1.1`): obtén Chrome/Firefox/Safari MV3, `.dmg` universal de Safari para macOS, proyecto Xcode, Companion PWA, Index Web, Status, CLI B2B, Worker y `SHA256SUMS.txt` en [GitHub Releases](https://github.com/qjx12388/price-truth-checker/releases).
