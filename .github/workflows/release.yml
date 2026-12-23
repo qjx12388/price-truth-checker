@@ -78,7 +78,7 @@ jobs:
 
           ls -lh dist-release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-and-extensions
           path: dist-release/*
@@ -205,7 +205,7 @@ jobs:
           (cd safari && zip -rq "../dist-release/price-truth-checker-${VERSION}-safari-xcode-project.zip" "Price Truth Checker" -x "*/build/*" "*/DerivedData/*" "*.xcuserdata/*")
           ls -lh dist-release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: safari-macos-ios
           path: dist-release/*
