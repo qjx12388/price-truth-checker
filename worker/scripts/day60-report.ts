@@ -244,18 +244,28 @@ function openSqliteAsD1(sqlitePath: string): { db: D1Database; close: () => void
   };
 }
 
+const USAGE =
+  'Usage: node --experimental-strip-types worker/scripts/day60-report.ts --db <d1-sqlite-export> [--days 30] [--installs 0] [--b2b-lois 0]';
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    process.stdout.write(`${USAGE}\n`);
+    process.exit(0);
+  }
   const dbIdx = args.indexOf('--db');
   const daysIdx = args.indexOf('--days');
   const installsIdx = args.indexOf('--installs');
   const loisIdx = args.indexOf('--b2b-lois');
 
   const dbPath = dbIdx !== -1 ? args[dbIdx + 1] : undefined;
-  if (!dbPath || !fs.existsSync(path.resolve(dbPath))) {
-    throw new Error(
-      'Usage: node --experimental-strip-types worker/scripts/day60-report.ts --db <d1-sqlite-export> [--days 30] [--installs 0] [--b2b-lois 0]',
-    );
+  if (!dbPath) {
+    process.stderr.write(`${USAGE}\n`);
+    process.exit(2);
+  }
+  if (!fs.existsSync(path.resolve(dbPath))) {
+    process.stderr.write(`day60-report: database file not found: ${dbPath}\n`);
+    process.exit(1);
   }
 
   const windowDays = daysIdx !== -1 ? Number(args[daysIdx + 1]) || 30 : 30;
@@ -276,5 +286,8 @@ async function main(): Promise<void> {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  void main();
+  void main().catch((err: unknown) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
 }

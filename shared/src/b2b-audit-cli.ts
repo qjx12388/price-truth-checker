@@ -48,6 +48,8 @@ function parseArgs(argv: readonly string[]): CliArgs | null {
     } else if (arg === '--format' && next) {
       if (next === 'json' || next === 'csv' || next === 'both') {
         format = next;
+      } else {
+        throw new Error(`Unsupported --format value: ${next}`);
       }
       i += 1;
     } else if (arg === '--provider' && next) {
@@ -108,11 +110,21 @@ function main(): void {
     process.stdout.write(`${USAGE}\n`);
     process.exit(0);
   }
-  const bookingText = fs.readFileSync(path.resolve(args.input), 'utf8');
+  let bookingText: string;
+  let baselineText: string | null = null;
+  try {
+    bookingText = fs.readFileSync(path.resolve(args.input), 'utf8');
+    if (args.baseline) {
+      baselineText = fs.readFileSync(path.resolve(args.baseline), 'utf8');
+    }
+  } catch (err) {
+    console.error(
+      `b2b-audit: failed to read input file: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    process.exit(1);
+  }
   const normalized = normalizeB2bBookings(bookingText, args.provider);
-  const baselines = args.baseline
-    ? parseB2bBaselines(fs.readFileSync(path.resolve(args.baseline), 'utf8'))
-    : [];
+  const baselines = baselineText ? parseB2bBaselines(baselineText) : [];
   const baseReport = runB2bAudit(normalized.bookings, baselines);
   const report: B2bAuditReport = {
     ...baseReport,
