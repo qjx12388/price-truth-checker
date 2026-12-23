@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.1",
-    "@types/chrome": "^0.0.312",
+    "@types/chrome": "^0.3.10",
     "wxt": "^0.21.5"
   }
 }
