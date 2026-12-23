@@ -198,18 +198,18 @@
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/Price Truth Checker.app", "id": "95AEAD4630DBAB610076D644", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/Price Truth Checker.app", "id": "95AEAD5830DBAB610076D644", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/Price Truth Checker Extension.appex", "id": "95AEAD6430DBAB610076D644", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Price Truth Checker (iOS)/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
-        { "path": "<PRODUCTS>/Price Truth Checker Extension.appex", "id": "95AEAD6E30DBAB610076D644", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Price Truth Checker (macOS)/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/Price Truth Checker.app", "id": "955F89A630DBADED00BD013C", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Price Truth Checker.app", "id": "955F89B830DBADED00BD013C", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Price Truth Checker Extension.appex", "id": "955F89C430DBADED00BD013C", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Price Truth Checker (iOS)/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/Price Truth Checker Extension.appex", "id": "955F89CE30DBADED00BD013C", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Price Truth Checker (macOS)/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
   "targets": [
     {
       "name": "Price Truth Checker (iOS)",
-      "id": "95AEAD4530DBAB610076D644",
-      "product": "id:95AEAD4630DBAB610076D644",
+      "id": "955F89A530DBADED00BD013C",
+      "product": "id:955F89A630DBADED00BD013C",
       "product-type": "application",
       "dependencies": [
         "Price Truth Checker Extension (iOS)",
@@ -263,8 +263,8 @@
       },
     }, {
       "name": "Price Truth Checker (macOS)",
-      "id": "95AEAD5730DBAB610076D644",
-      "product": "id:95AEAD5830DBAB610076D644",
+      "id": "955F89B730DBADED00BD013C",
+      "product": "id:955F89B830DBADED00BD013C",
       "product-type": "application",
       "dependencies": [
         "Price Truth Checker Extension (macOS)",
@@ -318,8 +318,8 @@
       },
     }, {
       "name": "Price Truth Checker Extension (iOS)",
-      "id": "95AEAD6330DBAB610076D644",
-      "product": "id:95AEAD6430DBAB610076D644",
+      "id": "955F89C330DBADED00BD013C",
+      "product": "id:955F89C430DBADED00BD013C",
       "product-type": "app-extension",
       "build-phases": [
         "compile-sources",
@@ -358,8 +358,8 @@
       },
     }, {
       "name": "Price Truth Checker Extension (macOS)",
-      "id": "95AEAD6D30DBAB610076D644",
-      "product": "id:95AEAD6E30DBAB610076D644",
+      "id": "955F89CD30DBADED00BD013C",
+      "product": "id:955F89CE30DBADED00BD013C",
       "product-type": "app-extension",
       "build-phases": [
         "compile-sources",
