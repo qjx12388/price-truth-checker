@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Price Truth Checker — Expose Hidden Checkout Fees Locally</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #131c31;
+        --border: #253352;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --ok-bg: #064e3b;
+        --ok-fg: #a7f3d0;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 36px; }
+    .brand { font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+    .brand span { color: var(--muted); font-weight: 500; font-size: 14px; margin-left: 6px; }
+    .lang-btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    h1 { font-size: clamp(28px, 4.5vw, 42px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -0.03em; }
+    .lead { color: var(--muted); font-size: 17px; max-width: 720px; margin: 0 0 24px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+    .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok-fg); font-weight: 600; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+    .btn {
+      display: inline-block; text-decoration: none; font-weight: 600; font-size: 14px;
+      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+    }
+    .btn.primary { background: var(--accent); color: #06131f; border-color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 36px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card h2 { margin: 0; font-size: 16px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); flex: 1; }
+    .card a { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 13.5px; }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 32px; }
+    figure { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    figure img { width: 100%; height: auto; display: block; }
+    figcaption { padding: 10px 12px; font-size: 12.5px; color: var(--muted); }
+    footer { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 18px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">Price Truth Checker <span>v1.1.1</span></div>
+      <button id="langToggle" class="lang-btn" type="button">中文</button>
+    </header>
+
+    <h1 data-en="See the real all-in price before you click Pay."
+        data-zh="在点击付款前，看清真实的最终到手价。">See the real all-in price before you click Pay.</h1>
+    <p class="lead"
+       data-en="Local-first browser extension (Chrome, Edge, Firefox, Safari MV3) and offline Companion PWA exposing hidden checkout drip fees, conditional promo fine print, and member-vs-guest price gaps across 8 platforms."
+       data-zh="本地优先浏览器扩展（Chrome / Edge / Firefox / Safari MV3）与离线 Companion PWA，在 8 大平台只读拆解隐藏结账费用、促销限制条款与会员/访客价差。">
+      Local-first browser extension (Chrome, Edge, Firefox, Safari MV3) and offline Companion PWA exposing hidden checkout drip fees, conditional promo fine print, and member-vs-guest price gaps across 8 platforms.
+    </p>
+
+    <div class="badges">
+      <span class="badge" data-en="Zero Auto-Popups" data-zh="零自动弹窗">Zero Auto-Popups</span>
+      <span class="badge" data-en="Zero Affiliate Links" data-zh="零返利链接">Zero Affiliate Links</span>
+      <span class="badge" data-en="0 Outbound Bytes (Default)" data-zh="默认零外发流量">0 Outbound Bytes (Default)</span>
+      <span class="badge" data-en="Chrome · Edge · Firefox · Safari" data-zh="Chrome · Edge · Firefox · Safari">Chrome · Edge · Firefox · Safari</span>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn primary" href="https://github.com/qjx12388/price-truth-checker/releases/latest"
+         data-en="Download v1.1.1 Releases" data-zh="下载 v1.1.1 发布包">Download v1.1.1 Releases</a>
+      <a class="btn" href="./companion/" data-en="Open Offline Companion PWA" data-zh="打开离线 Companion PWA">Open Offline Companion PWA</a>
+      <a class="btn" href="./privacy.html" data-en="Privacy Policy" data-zh="隐私政策">Privacy Policy</a>
+      <a class="btn" href="https://github.com/qjx12388/price-truth-checker" data-en="GitHub Repository" data-zh="GitHub 仓库">GitHub Repository</a>
+    </div>
+
+    <section class="grid">
+      <article class="card">
+        <h2 data-en="Offline Companion PWA" data-zh="离线 Companion PWA">Offline Companion PWA</h2>
+        <p data-en="Paste mobile quotes or run opt-in on-device OCR to generate redacted PNG/Markdown proof cards with zero image uploads."
+           data-zh="粘贴移动端报价或使用端侧 OCR，生成脱敏 PNG/Markdown 证据卡，零图片上传。">Paste mobile quotes or run opt-in on-device OCR to generate redacted PNG/Markdown proof cards with zero image uploads.</p>
+        <a href="./companion/" data-en="Launch Companion →" data-zh="打开 Companion →">Launch Companion →</a>
+      </article>
+      <article class="card">
+        <h2 data-en="Public Price-Penalty Index" data-zh="公开价格指数">Public Price-Penalty Index</h2>
+        <p data-en="Anti-differencing k ≥ 30 rolling 24h brand aggregates with bucketed tiers (30-99, 100-499, 500+) and weekly CSV export."
+           data-zh="严格执行 k ≥ 30 与防差分分档（30-99、100-499、500+）的公开匿名滚动指数。">Anti-differencing k ≥ 30 rolling 24h brand aggregates with bucketed tiers (30-99, 100-499, 500+) and weekly CSV export.</p>
+        <a href="./index/" data-en="View Index →" data-zh="查看指数 →">View Index →</a>
+      </article>
+      <article class="card">
+        <h2 data-en="Adapter Health Status" data-zh="适配器健康状态">Adapter Health Status</h2>
+        <p data-en="Live calibration status across Airbnb, Instacart, DoorDash, Ticketmaster, JD, Ctrip/Trip.com, Temu, and Best Buy."
+           data-zh="实时查看 Airbnb、Instacart、DoorDash、Ticketmaster、京东、携程、Temu、Best Buy 适配状态。">Live calibration status across Airbnb, Instacart, DoorDash, Ticketmaster, JD, Ctrip/Trip.com, Temu, and Best Buy.</p>
+        <a href="./status/" data-en="Check Status →" data-zh="查看状态 →">Check Status →</a>
+      </article>
+    </section>
+
+    <section class="shots">
+      <figure>
+        <img src="./screenshots/companion-pwa.png" alt="Price Truth Companion offline breakdown" loading="lazy" />
+        <figcaption data-en="Offline Companion PWA comparing Ctrip quote vs. direct airline baseline" data-zh="离线 Companion PWA：携程报价对比航司官网基线">Offline Companion PWA comparing Ctrip quote vs. direct airline baseline</figcaption>
+      </figure>
+      <figure>
+        <img src="./screenshots/index-web.png" alt="Public Price-Penalty Index dashboard" loading="lazy" />
+        <figcaption data-en="Anti-differencing Public Price-Penalty Index (k ≥ 30)" data-zh="防差分公开价格指数（k ≥ 30）">Anti-differencing Public Price-Penalty Index (k ≥ 30)</figcaption>
+      </figure>
+      <figure>
+        <img src="./screenshots/status-page.png" alt="Adapter Health Status page" loading="lazy" />
+        <figcaption data-en="Adapter calibration health across all 9 surfaces" data-zh="9 个目标面的适配器校准状态">Adapter calibration health across all 9 surfaces</figcaption>
+      </figure>
+    </section>
+
+    <footer>
+      <span data-en="Zero third-party scripts · Zero cookies · Zero analytics · MIT License."
+            data-zh="零第三方脚本 · 零 Cookie · 零统计追踪 · MIT 许可证。">Zero third-party scripts · Zero cookies · Zero analytics · MIT License.</span>
+      <span>
+        <a href="./privacy.html" data-en="Privacy" data-zh="隐私">Privacy</a> ·
+        <a href="./.well-known/security.txt">security.txt</a> ·
+        <a href="https://github.com/qjx12388/price-truth-checker/issues" data-en="Issues" data-zh="问题反馈">Issues</a>
+      </span>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      var lang = "en";
+      var btn = document.getElementById("langToggle");
+      btn.addEventListener("click", function () {
+        lang = lang === "en" ? "zh" : "en";
+        document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+        btn.textContent = lang === "en" ? "中文" : "EN";
+        var nodes = document.querySelectorAll("[data-en]");
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].textContent = nodes[i].getAttribute(lang === "en" ? "data-en" : "data-zh");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

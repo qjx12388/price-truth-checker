@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'self'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Privacy Policy — Price Truth Checker v1.1.1</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f8fafc; --surface: #fff; --border: #e2e8f0; --text: #0f172a; --muted: #475569; --accent: #0284c7; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0b1120; --surface: #131c31; --border: #253352; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    main { max-width: 820px; margin: 0 auto; padding: 36px 20px 64px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px 28px; margin-bottom: 20px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin-top: 22px; font-size: 18px; }
+    p, li { font-size: 14.5px; }
+    .meta { color: var(--muted); font-size: 13.5px; margin-bottom: 24px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: rgba(148,163,184,0.18); padding: 1px 5px; border-radius: 4px; }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="./">← Back to Price Truth Checker</a></p>
+    <h1>Privacy Policy — Price Truth Checker (v1.1.1)</h1>
+    <p class="meta">Effective Date: 2026-12-23 · Repo: <a href="https://github.com/qjx12388/price-truth-checker">github.com/qjx12388/price-truth-checker</a> · Gecko ID: <code>price-truth-checker@qjx12388.github.io</code></p>
+
+    <section class="card">
+      <h2>English</h2>
+      <p>Price Truth Checker is built <strong>local-first</strong> and <strong>privacy-preserving</strong> across Chrome, Edge, Firefox, and Safari MV3 plus the offline Companion PWA:</p>
+      <ul>
+        <li><strong>Zero PII collected, stored, or sold.</strong> Zero tracking cookies, zero analytics SDKs, zero affiliate links, zero server-side scraping, and zero remote executable code.</li>
+        <li><strong>Zero outbound parity bytes by default:</strong> Community Baseline lookup and contribution are strictly opt-in and off by default.</li>
+        <li><strong>Scoped permissions:</strong> Reads visible price/fee/tax/discount DOM text solely on 15 explicitly listed merchant URL patterns (Airbnb, Instacart, DoorDash, Ticketmaster, JD, Ctrip/Trip.com flights, Temu, Best Buy) — never requests <code>&lt;all_urls&gt;</code>.</li>
+        <li><strong>Local storage only:</strong> User toggles (<code>ptc_parity_settings_v1</code>), Ed25519-verified CSS selector cache, session-only compare slots, and 30-day local promo promises.</li>
+        <li><strong>Optional anonymous community baseline:</strong> If enabled, sends strictly 12 allow-listed non-PII fields with <code>credentials: 'omit'</code>, <code>referrerPolicy: 'no-referrer'</code>, 300s timestamp rounding, and 24-hour permanent purge. Public index endpoints enforce <code>k &gt;= 30</code> and anti-differencing tiers.</li>
+        <li><strong>Offline Companion PWA:</strong> Enforces <code>connect-src 'self'; worker-src 'self'</code>; all quote parsing, optional on-device OCR, and proof-card exports stay 100% on your device.</li>
+        <li><strong>Signed selector manifest:</strong> At most once per 24h, may fetch read-only JSON CSS selector strings verified via Ed25519 against a pinned 2-key rotation ring with monotonic <code>issued_at</code> downgrade protection.</li>
+        <li><strong>Data rights:</strong> No accounts or profiles exist. Disable opt-in toggles or uninstall anytime to clear all local storage immediately.</li>
+      </ul>
+    </section>
+
+    <section class="card" lang="zh-CN">
+      <h2>中文隐私政策</h2>
+      <p>Price Truth Checker（价格真相核查）在 Chrome、Edge、Firefox、Safari MV3 及离线 Companion PWA 中坚持<strong>本地优先与隐私保护</strong>：</p>
+      <ul>
+        <li><strong>零个人身份信息（PII）收集、存储或出售：</strong>零追踪 Cookie、零统计 SDK、零返利链接、零服务端爬虫、零远程可执行代码。</li>
+        <li><strong>默认零外发比价流量：</strong>社区基线查询与匿名贡献默认全部关闭。</li>
+        <li><strong>最小权限：</strong>仅在 15 条显式授权的商户 URL 规则上只读解析可见价格、费用、税费、优惠与政策文案，绝不申请 <code>&lt;all_urls&gt;</code>。</li>
+        <li><strong>仅本地存储：</strong>偏好开关、Ed25519 签名选择器缓存、会话对比槽以及 30 天自动过期的本地促销承诺。</li>
+        <li><strong>可选匿名社区基线：</strong>仅在主动开启时使用无凭证、无 Referer 模式发送 12 个白名单非 PII 字段，时间戳按 300 秒取整并于 24 小时后彻底清理；公开指数强制执行 <code>k &gt;= 30</code> 与防差分分档。</li>
+        <li><strong>离线 Companion PWA：</strong>通过 CSP 锁定 <code>connect-src 'self'; worker-src 'self'</code>，报价解析、可选端侧 OCR 与证据卡导出全程在设备端离线完成。</li>
+        <li><strong>签名选择器清单：</strong>最多每 24 小时无凭证拉取只读 JSON CSS 选择器并经 Ed25519 双公钥校验，永不下载或执行远程脚本。</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

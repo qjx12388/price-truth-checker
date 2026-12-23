@@ -1,0 +1,60 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "companion/**"
+      - "index-web/**"
+      - "status/**"
+      - "shared/**"
+      - "docs/screenshots/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install & build Companion PWA
+        run: |
+          npm ci
+          npm run build:companion
+
+      - name: Assemble _site
+        run: |
+          mkdir -p _site/companion _site/index _site/status _site/screenshots
+          cp site/index.html site/privacy.html _site/
+          cp -R companion/dist/. _site/companion/
+          cp -R index-web/. _site/index/
+          cp -R status/. _site/status/
+          cp -R status/.well-known _site/.well-known
+          cp -R docs/screenshots/. _site/screenshots/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
