@@ -16,11 +16,7 @@ export interface ManifestStorageAdapter {
 }
 
 export function resolveManifestKeyRing(): readonly string[] {
-  const envKeys =
-    typeof import.meta !== 'undefined'
-      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-          ?.VITE_PTC_MANIFEST_PUBKEYS
-      : undefined;
+  const envKeys = import.meta.env?.VITE_PTC_MANIFEST_PUBKEYS;
   if (envKeys && envKeys.trim().length > 0) {
     return envKeys
       .split(',')

@@ -118,6 +118,24 @@ export function App() {
     } catch {
       // Ignore storage unavailable in tests
     }
+
+    const onStateUpdated = (message: { type?: string; tabId?: number; state?: RunResult | null }) => {
+      if (message?.type !== 'PTC_STATE_UPDATED') return;
+      if (typeof message.tabId === 'number' && chrome.tabs?.query) {
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          void chrome.runtime.lastError;
+          if (tabs[0]?.id === message.tabId) {
+            setScan(message.state ?? null);
+          }
+        });
+      } else {
+        setScan(message.state ?? null);
+      }
+    };
+    chrome.runtime?.onMessage?.addListener(onStateUpdated);
+    return () => {
+      chrome.runtime?.onMessage?.removeListener(onStateUpdated);
+    };
   }, []);
 
   const primary = scan?.observations[0] ?? null;
@@ -361,8 +379,10 @@ export function App() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `price-truth-${card.merchant}-${layout}-${activeTheme}-${Date.now()}.png`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
   const handleExportArchive = async () => {
@@ -378,8 +398,10 @@ export function App() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `price-truth-archive-${Date.now()}.ptc-archive.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
       showNotice(t(locale, 'archiveExported'));
     } catch {
       showNotice(t(locale, 'archiveError'));

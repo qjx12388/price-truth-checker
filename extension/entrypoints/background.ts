@@ -203,7 +203,17 @@ export default defineBackground(() => {
       const tabId = sender.tab?.id;
       const result = message.payload as RunResult | undefined;
       if (typeof tabId === 'number' && result) {
-        void saveTabState(tabId, result).then(() => updateBadge(tabId, result));
+        void saveTabState(tabId, result).then(() => {
+          updateBadge(tabId, result);
+          try {
+            chrome.runtime.sendMessage(
+              { type: 'PTC_STATE_UPDATED', tabId, state: result },
+              () => void chrome.runtime.lastError,
+            );
+          } catch {
+            // No open popup/sidepanel listener
+          }
+        });
         // Opt-in community submit + independent opt-in anonymous adapter health counter
         // (STRICT 0 outbound bytes when communityOptIn and shareAdapterHealth are both false)
         const primary = result.observations[0];
@@ -319,6 +329,19 @@ export default defineBackground(() => {
     }
 
     return false;
+  });
+
+  chrome.tabs.onActivated?.addListener(({ tabId }) => {
+    void loadTabState(tabId).then((state) => {
+      try {
+        chrome.runtime.sendMessage(
+          { type: 'PTC_STATE_UPDATED', tabId, state },
+          () => void chrome.runtime.lastError,
+        );
+      } catch {
+        // No open popup/sidepanel listener
+      }
+    });
   });
 
   chrome.tabs.onRemoved?.addListener((tabId) => {

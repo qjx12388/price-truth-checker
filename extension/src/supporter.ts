@@ -10,11 +10,7 @@ export const PROOF_HISTORY_STORAGE_KEY = 'ptc_proof_history_v1';
 export const MAX_LOCAL_PROOF_HISTORY = 50;
 
 export function resolveSupporterPublicKeyRing(): readonly string[] {
-  const envKeys =
-    typeof import.meta !== 'undefined'
-      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-          ?.VITE_PTC_SUPPORTER_PUBKEYS
-      : undefined;
+  const envKeys = import.meta.env?.VITE_PTC_SUPPORTER_PUBKEYS;
   if (envKeys && envKeys.trim()) {
     return envKeys
       .split(',')

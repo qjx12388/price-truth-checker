@@ -24,11 +24,7 @@ export const HEALTH_DEDUPE_WINDOW_MS = 6 * 3600 * 1000; // 6h dedup per (merchan
 export const DEFAULT_PRODUCTION_API_BASE_URL = 'https://api.price-truth-checker.app';
 
 export function resolveDefaultApiBaseUrl(): string {
-  const envUrl =
-    typeof import.meta !== 'undefined'
-      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-          ?.VITE_PTC_API_BASE_URL
-      : undefined;
+  const envUrl = import.meta.env?.VITE_PTC_API_BASE_URL;
   const candidate = envUrl?.trim();
   if (candidate && /^https?:\/\//i.test(candidate)) {
     return candidate.replace(/\/+$/, '');
