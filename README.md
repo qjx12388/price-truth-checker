@@ -2,7 +2,7 @@
 
 > **Languages:** **English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Español](./README.es.md)
 
-A bilingual (**English + `zh-CN`**), privacy-preserving browser extension (Chrome / Edge / Firefox MV3), offline mobile-quote & on-device OCR companion PWA, anti-differencing Public Price-Penalty Index (`index-web/`), public adapter-health status page, B2B corporate booking-feed auditor, and Cloudflare Worker parity API that exposes **hidden checkout drip fees**, **conditional promo fine print**, and **member-vs-guest price gaps (大数据杀熟)** locally with zero auto-popups, zero affiliate tags, and zero server-side scraping.
+A bilingual (**English + `zh-CN`**), privacy-preserving browser extension (Chrome / Edge / Firefox / Safari MV3), offline mobile-quote & on-device OCR companion PWA, anti-differencing Public Price-Penalty Index (`index-web/`), public adapter-health status page, B2B corporate booking-feed auditor, and Cloudflare Worker parity API that exposes **hidden checkout drip fees**, **conditional promo fine print**, and **member-vs-guest price gaps (大数据杀熟)** locally with zero auto-popups, zero affiliate tags, and zero server-side scraping.
 
 > **Frozen Specs:** [`docs/COMPLIANCE-SPEC-v1.md`](./docs/COMPLIANCE-SPEC-v1.md) · [`docs/API-CONTRACT-v1.md`](./docs/API-CONTRACT-v1.md) · [`SECURITY.md`](./SECURITY.md) · [`docs/key-rotation.md`](./docs/key-rotation.md) · **Audit Readiness:** [`docs/audits/v1.0-privacy-audit-readiness.md`](./docs/audits/v1.0-privacy-audit-readiness.md) *(external sign-off pending)*  
 > **Background:** [`REQUIREMENTS.md`](./REQUIREMENTS.md) · [`plans/v1.0-plan.md`](./plans/v1.0-plan.md) · [`docs/day60-decision-dossier.md`](./docs/day60-decision-dossier.md) · [`docs/privacy-policy.md`](./docs/privacy-policy.md) · [`docs/store-listing.md`](./docs/store-listing.md)
@@ -34,14 +34,18 @@ Online travel, delivery, ticketing, and retail platforms frequently obscure tota
 ### 1. Run Full `v1.0.0` Verification Gate
 ```bash
 npm install
-npm run release:check    # typecheck, builds, 85 Vitest tests, PII scan, size/CSP/host checks, Ed25519 drills
+npm run release:check    # typecheck, builds, 89 Vitest tests, PII scan, size/CSP/host checks, Ed25519 drills
 ```
 
 ### 2. Build & Load Browser Extensions Locally
 ```bash
-npm run build:chrome     # load extension/.output/chrome-mv3/ in chrome://extensions
-npm run build:firefox    # load extension/.output/firefox-mv3/manifest.json in about:debugging
+npm run build:chrome         # load extension/.output/chrome-mv3/ in chrome://extensions
+npm run build:firefox        # load extension/.output/firefox-mv3/manifest.json in about:debugging
+npm run build:safari         # outputs Safari MV3 popup build to extension/.output/safari-mv3/
+npm run build:safari:xcode   # generates universal macOS + iOS/iPadOS Xcode wrapper in safari/
 ```
+
+> **Safari note:** The generated Xcode container (`safari/Price Truth Checker/Price Truth Checker.xcodeproj`) runs locally for free via **Safari → Settings → Developer → Allow Unsigned Extensions**. Public distribution (Mac/iOS App Store or Developer ID notarization) requires an Apple Developer Program membership to sign the container app.
 
 ### 3. Preview Companion PWA, Index Dashboard & Status Page
 ```bash

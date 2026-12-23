@@ -2,7 +2,7 @@
 
 > **语言：** [English](./README.md) · **简体中文** · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Español](./README.es.md)
 
-一款双语（**English + `zh-CN`**）、隐私优先的价格透明度工具套件，包含 Chrome / Edge / Firefox MV3 浏览器扩展、离线移动端报价与端侧 OCR 伴侣 PWA、防差分攻击公开价格差异指数（`index-web/`）、适配器健康状态页、B2B 差旅账单审计器以及 Cloudflare Worker 匿名校验 API。在本地揭示 **结账隐藏附加费**、**条件促销细则** 与 **会员/访客价差（大数据杀熟）**——零自动弹窗、零返佣劫持、零服务端爬虫。
+一款双语（**English + `zh-CN`**）、隐私优先的价格透明度工具套件，包含 Chrome / Edge / Firefox / Safari MV3 浏览器扩展、离线移动端报价与端侧 OCR 伴侣 PWA、防差分攻击公开价格差异指数（`index-web/`）、适配器健康状态页、B2B 差旅账单审计器以及 Cloudflare Worker 匿名校验 API。在本地揭示 **结账隐藏附加费**、**条件促销细则** 与 **会员/访客价差（大数据杀熟）**——零自动弹窗、零返佣劫持、零服务端爬虫。
 
 ## 项目目的
 
@@ -31,14 +31,18 @@
 ### 1. 运行完整 `v1.0.0` 发布校验
 ```bash
 npm install
-npm run release:check    # 类型检查、构建、85 项 Vitest、PII 扫描、体积/CSP/权限与 Ed25519 演练
+npm run release:check    # 类型检查、构建、89 项 Vitest、PII 扫描、体积/CSP/权限与 Ed25519 演练
 ```
 
 ### 2. 构建并本地加载浏览器扩展
 ```bash
-npm run build:chrome     # 在 chrome://extensions 加载 extension/.output/chrome-mv3/
-npm run build:firefox    # 在 about:debugging 加载 extension/.output/firefox-mv3/manifest.json
+npm run build:chrome         # 在 chrome://extensions 加载 extension/.output/chrome-mv3/
+npm run build:firefox        # 在 about:debugging 加载 extension/.output/firefox-mv3/manifest.json
+npm run build:safari         # 输出 Safari MV3 弹窗版至 extension/.output/safari-mv3/
+npm run build:safari:xcode   # 在 safari/ 生成 macOS + iOS/iPadOS 通用 Xcode 容器工程
 ```
+
+> **Safari 说明：** 本地调试可通过 Xcode 与 **Safari → 设置 → 开发者 → 允许未签名的扩展** 免费运行；公开发布（Mac/iOS App Store 或 Developer ID 公证）需使用 Apple Developer 账号进行签名。
 
 ### 3. 本地预览伴侣 PWA、公开指数与状态页
 ```bash

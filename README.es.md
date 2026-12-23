@@ -2,7 +2,7 @@
 
 > **Languages:** [English](./README.md) · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · **Español**
 
-Suite bilingüe (**English + `zh-CN`**) centrada en la privacidad que incluye extensión MV3 (Chrome / Edge / Firefox), PWA offline con OCR local, Índice Público de Penalización de Precios (`index-web/`), página de estado de adaptadores, auditor B2B de reservas corporativas y API de paridad en Cloudflare Worker. Revela **tarifas ocultas al pagar**, **condiciones de cupones** y **brechas de precio entre miembro e invitado** sin ventanas emergentes automáticas, sin enlaces de afiliados y sin scraping en servidor.
+Suite bilingüe (**English + `zh-CN`**) centrada en la privacidad que incluye extensión MV3 (Chrome / Edge / Firefox / Safari), PWA offline con OCR local, Índice Público de Penalización de Precios (`index-web/`), página de estado de adaptadores, auditor B2B de reservas corporativas y API de paridad en Cloudflare Worker. Revela **tarifas ocultas al pagar**, **condiciones de cupones** y **brechas de precio entre miembro e invitado** sin ventanas emergentes automáticas, sin enlaces de afiliados y sin scraping en servidor.
 
 ## Propósito
 
@@ -29,12 +29,14 @@ Las plataformas de viajes, delivery, entradas y comercio electrónico suelen ocu
 ## Ejemplos
 
 ```bash
-# 1. Ejecutar toda la compuerta v1.0.0 (tipos, build, 85 tests Vitest, escaneo PII y Ed25519)
+# 1. Ejecutar toda la compuerta v1.0.0 (tipos, build, 89 tests Vitest, escaneo PII y Ed25519)
 npm install && npm run release:check
 
 # 2. Compilar y cargar extensiones localmente
-npm run build:chrome     # cargar extension/.output/chrome-mv3/ en chrome://extensions
-npm run build:firefox    # cargar extension/.output/firefox-mv3/manifest.json en about:debugging
+npm run build:chrome         # cargar extension/.output/chrome-mv3/ en chrome://extensions
+npm run build:firefox        # cargar extension/.output/firefox-mv3/manifest.json en about:debugging
+npm run build:safari         # genera el popup MV3 para Safari en extension/.output/safari-mv3/
+npm run build:safari:xcode   # genera el proyecto Xcode universal macOS + iOS/iPadOS en safari/
 
 # 3. Previsualizar Companion PWA, índice público y página de estado
 npm run build:companion
@@ -54,3 +56,4 @@ node --experimental-strip-types scripts/issue-supporter-token.ts --exp 202712 --
 - Especificaciones congeladas: [`docs/COMPLIANCE-SPEC-v1.md`](docs/COMPLIANCE-SPEC-v1.md) · [`docs/API-CONTRACT-v1.md`](docs/API-CONTRACT-v1.md) · [`SECURITY.md`](SECURITY.md) · [`docs/key-rotation.md`](docs/key-rotation.md)
 - Auditoría y decisiones: [`docs/audits/v1.0-privacy-audit-readiness.md`](docs/audits/v1.0-privacy-audit-readiness.md) · [`docs/day60-decision-dossier.md`](docs/day60-decision-dossier.md) · [`docs/privacy-policy.md`](docs/privacy-policy.md)
 - Garantías: exactamente **15** permisos de host explícitos (cero `<all_urls>`), cero OCR WASM / SDKs de pago / `eval` en la extensión y exactamente `0` bytes salientes cuando el usuario no activa la compartición.
+- Nota de Safari: las pruebas locales funcionan gratis en modo desarrollador (extensiones sin firmar); la distribución pública (App Store / notarización Developer ID) requiere firma de Apple Developer Program.

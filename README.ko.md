@@ -2,7 +2,7 @@
 
 > **Languages:** [English](./README.md) · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · **한국어** · [Español](./README.es.md)
 
-**숨겨진 결제 수수료(드립 피)**, **조건부 프로모션 약관**, **회원/비회원 가격 차이(大数据杀熟)** 를 로컬에서 투명하게 분석하는 개인정보 보호 중심 도구 모음입니다. Chrome/Edge/Firefox MV3 확장 프로그램, 오프라인 견적·온디바이스 OCR 컴패니언 PWA, 차분 공격 방지 공개 지수(`index-web/`), 어댑터 상태 페이지, B2B 법인 출장 감사 CLI, Cloudflare Worker API를 포함하며 자동 팝업·제휴 태그·서버 스크래핑이 전혀 없습니다.
+**숨겨진 결제 수수료(드립 피)**, **조건부 프로모션 약관**, **회원/비회원 가격 차이(大数据杀熟)** 를 로컬에서 투명하게 분석하는 개인정보 보호 중심 도구 모음입니다. Chrome/Edge/Firefox/Safari MV3 확장 프로그램, 오프라인 견적·온디바이스 OCR 컴패니언 PWA, 차분 공격 방지 공개 지수(`index-web/`), 어댑터 상태 페이지, B2B 법인 출장 감사 CLI, Cloudflare Worker API를 포함하며 자동 팝업·제휴 태그·서버 스크래핑이 전혀 없습니다.
 
 ## 목적
 
@@ -29,12 +29,14 @@
 ## 예제
 
 ```bash
-# 1. 전체 v1.0.0 검증 게이트 실행 (타입체크, 빌드, 85개 Vitest, PII 검사, Ed25519 드릴)
+# 1. 전체 v1.0.0 검증 게이트 실행 (타입체크, 빌드, 89개 Vitest, PII 검사, Ed25519 드릴)
 npm install && npm run release:check
 
 # 2. 브라우저 확장 빌드 및 로컬 로드
-npm run build:chrome     # chrome://extensions 에서 extension/.output/chrome-mv3/ 로드
-npm run build:firefox    # about:debugging 에서 extension/.output/firefox-mv3/manifest.json 로드
+npm run build:chrome         # chrome://extensions 에서 extension/.output/chrome-mv3/ 로드
+npm run build:firefox        # about:debugging 에서 extension/.output/firefox-mv3/manifest.json 로드
+npm run build:safari         # extension/.output/safari-mv3/ 로 Safari MV3 팝업 빌드 생성
+npm run build:safari:xcode   # safari/ 에 macOS + iOS/iPadOS용 Xcode 컨테이너 생성
 
 # 3. 컴패니언 PWA, 공개 지수, 상태 페이지 미리보기
 npm run build:companion
@@ -54,3 +56,4 @@ node --experimental-strip-types scripts/issue-supporter-token.ts --exp 202712 --
 - 동결 명세: [`docs/COMPLIANCE-SPEC-v1.md`](docs/COMPLIANCE-SPEC-v1.md) · [`docs/API-CONTRACT-v1.md`](docs/API-CONTRACT-v1.md) · [`SECURITY.md`](SECURITY.md) · [`docs/key-rotation.md`](docs/key-rotation.md)
 - 감사 준비/의사결정 기록: [`docs/audits/v1.0-privacy-audit-readiness.md`](docs/audits/v1.0-privacy-audit-readiness.md) · [`docs/day60-decision-dossier.md`](docs/day60-decision-dossier.md) · [`docs/privacy-policy.md`](docs/privacy-policy.md)
 - 핵심 보장: 명시적 **15개** 호스트 권한(`<all_urls>` 없음), 확장 내 OCR WASM·결제 SDK·`eval` 제로, 옵트아웃 시 외부 전송 엄격히 `0`바이트.
+- Safari 참고: 로컬 테스트는 Safari 개발자 모드의 서명되지 않은 확장 허용으로 무료 실행되며, App Store 배포·공증에는 Apple Developer Program 서명이 필요합니다.
