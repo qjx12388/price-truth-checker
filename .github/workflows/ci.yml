@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run full v0.3 release verification gate
+      - name: Run full release verification gate
         run: npm run release:check
 
       - name: Scan all HTML fixtures for PII

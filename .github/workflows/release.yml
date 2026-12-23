@@ -1,0 +1,235 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-web-and-extensions:
+    name: Extensions, PWA, CLI & Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full release verification gate
+        run: npm run release:check
+
+      - name: Package versioned release archives
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "main" ] || [ -z "$VERSION" ]; then VERSION="1.1.1"; fi
+          mkdir -p dist-release
+
+          # Browser extensions (Chrome / Edge, Firefox, Safari MV3)
+          cp extension/.output/*-"${VERSION}"-chrome.zip "dist-release/price-truth-checker-${VERSION}-chrome-mv3.zip"
+          cp extension/.output/*-"${VERSION}"-firefox.zip "dist-release/price-truth-checker-${VERSION}-firefox-mv3.zip"
+          cp extension/.output/*-"${VERSION}"-safari.zip "dist-release/price-truth-checker-${VERSION}-safari-mv3.zip"
+
+          # Offline Companion PWA + Apple Shortcut
+          rm -rf stage-companion && mkdir -p stage-companion/shortcut
+          cp -r companion/dist/* stage-companion/
+          cp -r companion/shortcut/* stage-companion/shortcut/
+          cp README.md stage-companion/
+          tar -czf "dist-release/price-truth-checker-${VERSION}-companion-pwa.tar.gz" -C stage-companion .
+          (cd stage-companion && zip -rq "../dist-release/price-truth-checker-${VERSION}-companion-pwa.zip" .)
+
+          # Public Price-Penalty Index (index-web)
+          rm -rf stage-index && mkdir -p stage-index
+          cp -r index-web/* stage-index/
+          cp README.md stage-index/
+          tar -czf "dist-release/price-truth-checker-${VERSION}-index-web.tar.gz" -C stage-index .
+
+          # Adapter Health Status Page
+          rm -rf stage-status && mkdir -p stage-status
+          cp -r status/* stage-status/
+          cp README.md stage-status/
+          tar -czf "dist-release/price-truth-checker-${VERSION}-status-page.tar.gz" -C stage-status .
+
+          # B2B Corporate Booking Audit CLI
+          rm -rf stage-b2b && mkdir -p stage-b2b/dist
+          cp -r shared/dist/* stage-b2b/dist/
+          cp shared/package.json stage-b2b/
+          cp README.md stage-b2b/
+          tar -czf "dist-release/price-truth-checker-${VERSION}-b2b-cli.tar.gz" -C stage-b2b .
+          (cd stage-b2b && zip -rq "../dist-release/price-truth-checker-${VERSION}-b2b-cli.zip" .)
+
+          # Cloudflare Worker Parity API + migrations
+          rm -rf stage-worker && mkdir -p stage-worker/dist stage-worker/migrations stage-worker/shared-dist
+          cp -r worker/dist/* stage-worker/dist/
+          cp -r worker/migrations/* stage-worker/migrations/
+          cp worker/wrangler.toml worker/package.json stage-worker/
+          cp -r shared/dist/* stage-worker/shared-dist/
+          cp README.md stage-worker/
+          tar -czf "dist-release/price-truth-checker-${VERSION}-worker.tar.gz" -C stage-worker .
+
+          ls -lh dist-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-and-extensions
+          path: dist-release/*
+
+  verify-windows:
+    name: Windows Verification
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full release verification gate
+        run: npm run release:check
+
+  build-safari-macos:
+    name: Safari macOS Universal (.dmg) & iOS
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate fresh Safari Xcode project with runner Xcode
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "main" ] || [ -z "$VERSION" ]; then VERSION="1.1.1"; fi
+          bash scripts/build-safari-xcode.sh
+          VERSION="$VERSION" node -e '
+            const fs = require("node:fs");
+            const m = JSON.parse(fs.readFileSync("extension/.output/safari-mv3/manifest.json", "utf8"));
+            const ver = process.env.VERSION;
+            if (m.manifest_version !== 3 || m.action?.default_popup !== "popup.html" || m.version !== ver || m.host_permissions?.length !== 15 || m.side_panel || (m.permissions || []).includes("sidePanel")) {
+              console.error("Invalid Safari manifest:", m);
+              process.exit(1);
+            }
+            const bg = fs.readFileSync("extension/.output/safari-mv3/background.js", "utf8");
+            if (bg.includes("document.baseURI")) {
+              console.error("Safari background.js contains document.baseURI!");
+              process.exit(1);
+            }
+            console.log("Safari manifest & background.js verified OK for v" + ver);
+          '
+
+      - name: Build universal macOS Safari container app
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "main" ] || [ -z "$VERSION" ]; then VERSION="1.1.1"; fi
+          xcodebuild \
+            -project "safari/Price Truth Checker/Price Truth Checker.xcodeproj" \
+            -scheme "Price Truth Checker (macOS)" \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/ptc-safari-mac" \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="$VERSION" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+          APP_PATH="$RUNNER_TEMP/ptc-safari-mac/Build/Products/Release/Price Truth Checker.app"
+          ARCHS_OUT="$(lipo -info "$APP_PATH/Contents/MacOS/Price Truth Checker")"
+          echo "$ARCHS_OUT"
+          echo "$ARCHS_OUT" | grep -q "arm64"
+          echo "$ARCHS_OUT" | grep -q "x86_64"
+
+      - name: Sign and package macOS Universal DMG
+        env:
+          APPLE_DEVELOPER_ID: ${{ secrets.APPLE_DEVELOPER_ID }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "main" ] || [ -z "$VERSION" ]; then VERSION="1.1.1"; fi
+          APP_PATH="$RUNNER_TEMP/ptc-safari-mac/Build/Products/Release/Price Truth Checker.app"
+          STAGE_DIR="$(mktemp -d "$RUNNER_TEMP/ptc-dmg-stage.XXXXXX")"
+          ditto "$APP_PATH" "$STAGE_DIR/Price Truth Checker.app"
+          SIGN_ID="${APPLE_DEVELOPER_ID:--}"
+          codesign --force --deep --sign "$SIGN_ID" "$STAGE_DIR/Price Truth Checker.app"
+          codesign --verify --deep --strict "$STAGE_DIR/Price Truth Checker.app"
+          ln -s /Applications "$STAGE_DIR/Applications"
+          mkdir -p dist-release
+          hdiutil create \
+            -volname "Price Truth Checker" \
+            -srcfolder "$STAGE_DIR" \
+            -ov \
+            -format UDZO \
+            -imagekey zlib-level=9 \
+            "dist-release/PriceTruthChecker-Safari-${VERSION}-macos-universal.dmg"
+          ls -lh "dist-release/PriceTruthChecker-Safari-${VERSION}-macos-universal.dmg"
+
+      - name: Verify iOS Simulator target builds cleanly
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "main" ] || [ -z "$VERSION" ]; then VERSION="1.1.1"; fi
+          xcodebuild \
+            -project "safari/Price Truth Checker/Price Truth Checker.xcodeproj" \
+            -scheme "Price Truth Checker (iOS)" \
+            -configuration Release \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/ptc-safari-ios" \
+            MARKETING_VERSION="$VERSION" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Safari Xcode wrapper project archive
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" = "main" ] || [ -z "$VERSION" ]; then VERSION="1.1.1"; fi
+          (cd safari && zip -rq "../dist-release/price-truth-checker-${VERSION}-safari-xcode-project.zip" "Price Truth Checker" -x "*/build/*" "*/DerivedData/*" "*.xcuserdata/*")
+          ls -lh dist-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safari-macos-ios
+          path: dist-release/*
+
+  publish:
+    name: Checksums & GitHub Release
+    needs: [build-web-and-extensions, verify-windows, build-safari-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd dist-release
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-release/*
+          generate_release_notes: true
