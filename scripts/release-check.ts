@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { scanHtmlForPii } from './scrub-fixture.ts';
 import { signSelectorManifest } from './sign-manifest.ts';
 import { signSupporterToken } from './issue-supporter-token.ts';
@@ -442,6 +443,79 @@ function checkSafariManifest(): void {
   );
 }
 
+function checkBackgroundServiceWorkerBoot(): void {
+  const targets = ['chrome-mv3', 'firefox-mv3', 'safari-mv3'];
+  const details: string[] = [];
+  let allOk = true;
+  for (const target of targets) {
+    const bgPath = path.join(ROOT, `extension/.output/${target}/background.js`);
+    if (!fs.existsSync(bgPath)) {
+      allOk = false;
+      details.push(`${target}=missing`);
+      continue;
+    }
+    const code = fs.readFileSync(bgPath, 'utf8');
+    if (code.includes('document.baseURI')) {
+      allOk = false;
+      details.push(`${target}=has_document_baseURI`);
+      continue;
+    }
+    let onMessageRegistered = false;
+    try {
+      const sandbox: Record<string, unknown> = {
+        console,
+        setTimeout,
+        clearTimeout,
+        TextEncoder,
+        TextDecoder,
+        URL,
+        crypto: globalThis.crypto,
+        fetch: () => Promise.resolve({ ok: false }),
+        chrome: {
+          sidePanel: { setPanelBehavior: () => Promise.resolve() },
+          alarms: { create: () => {}, onAlarm: { addListener: () => {} } },
+          storage: {
+            local: { get: () => Promise.resolve({}), set: () => Promise.resolve() },
+            session: {
+              get: () => Promise.resolve({}),
+              set: () => Promise.resolve(),
+              remove: () => Promise.resolve(),
+            },
+          },
+          action: { setBadgeText: () => {}, setBadgeBackgroundColor: () => {} },
+          tabs: {
+            query: () => Promise.resolve([]),
+            onActivated: { addListener: () => {} },
+            onRemoved: { addListener: () => {} },
+          },
+          runtime: {
+            onInstalled: { addListener: () => {} },
+            onStartup: { addListener: () => {} },
+            onMessage: {
+              addListener: () => {
+                onMessageRegistered = true;
+              },
+            },
+          },
+        },
+      };
+      sandbox.globalThis = sandbox;
+      sandbox.self = sandbox;
+      vm.runInNewContext(code, sandbox);
+      if (!onMessageRegistered) {
+        allOk = false;
+        details.push(`${target}=no_onMessage`);
+      } else {
+        details.push(`${target}=ok`);
+      }
+    } catch (err) {
+      allOk = false;
+      details.push(`${target}=crash(${err instanceof Error ? err.message : String(err)})`);
+    }
+  }
+  record('background-sw-boot', allOk, details.join('; '));
+}
+
 function checkZeroPaymentSdks(): void {
   const scanDirs = [
     path.join(ROOT, 'extension/.output/chrome-mv3'),
@@ -611,6 +685,7 @@ async function main(): Promise<void> {
   checkRequiredDocsAndMigrations();
   checkHostPermissions15();
   checkSafariManifest();
+  checkBackgroundServiceWorkerBoot();
   checkZeroPaymentSdks();
   await runManifestCryptoDrill();
   await runSupporterTokenDrill();

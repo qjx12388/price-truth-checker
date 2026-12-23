@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import wxtConfig, { MVP_HOST_PERMISSIONS } from '../wxt.config.js';
 
@@ -95,5 +96,58 @@ describe('Safari Web Extension compatibility & manifest invariants', () => {
     expect(manifest.permissions ?? []).not.toContain('sidePanel');
     expect(manifest.host_permissions).toHaveLength(15);
     expect(manifest.icons?.['128']).toBe('icons/128.png');
+  });
+
+  it('built background.js boots in a document-less MV3 service worker sandbox', () => {
+    for (const target of ['chrome-mv3', 'firefox-mv3', 'safari-mv3']) {
+      const bgPath = path.join(ROOT, `extension/.output/${target}/background.js`);
+      if (!fs.existsSync(bgPath)) continue;
+      const code = fs.readFileSync(bgPath, 'utf8');
+      expect(code, `${target} background.js must not reference document.baseURI`).not.toContain(
+        'document.baseURI',
+      );
+      let onMessageRegistered = false;
+      const sandbox: Record<string, unknown> = {
+        console,
+        setTimeout,
+        clearTimeout,
+        TextEncoder,
+        TextDecoder,
+        URL,
+        crypto: globalThis.crypto,
+        fetch: () => Promise.resolve({ ok: false }),
+        chrome: {
+          sidePanel: { setPanelBehavior: () => Promise.resolve() },
+          alarms: { create: () => {}, onAlarm: { addListener: () => {} } },
+          storage: {
+            local: { get: () => Promise.resolve({}), set: () => Promise.resolve() },
+            session: {
+              get: () => Promise.resolve({}),
+              set: () => Promise.resolve(),
+              remove: () => Promise.resolve(),
+            },
+          },
+          action: { setBadgeText: () => {}, setBadgeBackgroundColor: () => {} },
+          tabs: {
+            query: () => Promise.resolve([]),
+            onActivated: { addListener: () => {} },
+            onRemoved: { addListener: () => {} },
+          },
+          runtime: {
+            onInstalled: { addListener: () => {} },
+            onStartup: { addListener: () => {} },
+            onMessage: {
+              addListener: () => {
+                onMessageRegistered = true;
+              },
+            },
+          },
+        },
+      };
+      sandbox.globalThis = sandbox;
+      sandbox.self = sandbox;
+      vm.runInNewContext(code, sandbox);
+      expect(onMessageRegistered, `${target} must register runtime.onMessage`).toBe(true);
+    }
   });
 });
