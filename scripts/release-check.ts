@@ -39,7 +39,19 @@ function record(name: string, ok: boolean, detail: string): void {
 }
 
 function runNpm(args: string[], label: string): void {
-  execFileSync('npm', args, { cwd: ROOT, stdio: 'inherit' });
+  const npmExecPath = process.env.npm_execpath;
+  if (npmExecPath) {
+    execFileSync(process.execPath, [npmExecPath, ...args], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  } else {
+    execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
+      cwd: ROOT,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
+  }
   record(label, true, `npm ${args.join(' ')}`);
 }
 
