@@ -10,3 +10,7 @@ extension/.wxt/
 coverage/
 *.log
 .DS_Store
+safari/**/build/
+safari/**/DerivedData/
+safari/**/*.xcuserdata/
+safari/**/*.xcworkspace/xcuserdata/
