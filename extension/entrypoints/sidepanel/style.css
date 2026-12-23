@@ -29,6 +29,12 @@ body {
   line-height: 1.45;
 }
 
+body.popup-mode {
+  width: 400px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
 .panel {
   padding: 12px;
   display: flex;

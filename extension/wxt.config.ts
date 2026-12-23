@@ -26,17 +26,30 @@ export default defineConfig({
   }),
   manifest: ({ browser }) => {
     const isFirefox = browser === 'firefox';
+    const isSafari = browser === 'safari';
     return {
       name: '__MSG_extName__',
       description: '__MSG_extDescription__',
       default_locale: 'en',
       version: '1.0.0',
-      permissions: isFirefox
-        ? ['storage', 'activeTab', 'alarms']
-        : ['storage', 'activeTab', 'alarms', 'sidePanel'],
+      icons: {
+        16: 'icons/16.png',
+        32: 'icons/32.png',
+        48: 'icons/48.png',
+        128: 'icons/128.png',
+        256: 'icons/256.png',
+      },
+      permissions:
+        isFirefox || isSafari
+          ? ['storage', 'activeTab', 'alarms']
+          : ['storage', 'activeTab', 'alarms', 'sidePanel'],
       host_permissions: [...MVP_HOST_PERMISSIONS],
       action: {
         default_title: '__MSG_extName__',
+        default_icon: {
+          16: 'icons/16.png',
+          32: 'icons/32.png',
+        },
       },
       content_security_policy: {
         extension_pages: "script-src 'self'; object-src 'self'",

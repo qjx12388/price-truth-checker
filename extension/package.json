@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "wxt",
-    "build": "wxt build -b chrome --mv3 && wxt build -b firefox --mv3",
+    "build": "wxt build -b chrome --mv3 && wxt build -b firefox --mv3 && wxt build -b safari --mv3",
     "build:chrome": "wxt build -b chrome --mv3",
     "build:firefox": "wxt build -b firefox --mv3",
+    "build:safari": "wxt build -b safari --mv3",
     "zip:chrome": "wxt zip -b chrome --mv3",
     "zip:firefox": "wxt zip -b firefox --mv3",
+    "zip:safari": "wxt zip -b safari --mv3",
     "typecheck": "wxt prepare && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

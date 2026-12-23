@@ -31,6 +31,7 @@ export interface CompareSlots {
 }
 
 const memoryTabStates = new Map<number, RunResult>();
+let memorySlots: CompareSlots = { slotA: null, slotB: null };
 const parityClient = new ParityClient();
 const manifestClient = new ManifestClient();
 let memoryManifest: SelectorManifest | null = null;
@@ -96,7 +97,7 @@ function updateBadge(tabId: number, result: RunResult): void {
   }
   if (result.status === 'DEGRADED' || result.status === 'DISABLED') {
     void chrome.action.setBadgeText({ tabId, text: '!' });
-    void chrome.action.setBadgeBackgroundColor({ tabId, color: '#D97706' });
+    void chrome.action?.setBadgeBackgroundColor?.({ tabId, color: '#D97706' });
     return;
   }
   const primary = result.observations[0];
@@ -111,7 +112,7 @@ function updateBadge(tabId: number, result: RunResult): void {
     primary.allInPrice.currency,
   );
   void chrome.action.setBadgeText({ tabId, text: deltaText });
-  void chrome.action.setBadgeBackgroundColor({
+  void chrome.action?.setBadgeBackgroundColor?.({
     tabId,
     color: breakdown.feeDeltaMinor > 0 ? '#DC2626' : '#059669',
   });
@@ -122,12 +123,16 @@ async function getSlots(): Promise<CompareSlots> {
     if (chrome.storage?.session) {
       const res = await chrome.storage.session.get(SLOTS_KEY);
       const saved = res[SLOTS_KEY] as CompareSlots | undefined;
-      return saved ?? { slotA: null, slotB: null };
+      if (saved) {
+        memorySlots = saved;
+        return saved;
+      }
+      return memorySlots;
     }
   } catch {
-    // Ignore
+    // Fallback to memorySlots (e.g. Safari < 16.4)
   }
-  return { slotA: null, slotB: null };
+  return memorySlots;
 }
 
 async function setSlot(
@@ -136,12 +141,13 @@ async function setSlot(
 ): Promise<CompareSlots> {
   const current = await getSlots();
   const next: CompareSlots = { ...current, [slot]: observation };
+  memorySlots = next;
   try {
     if (chrome.storage?.session) {
       await chrome.storage.session.set({ [SLOTS_KEY]: next });
     }
   } catch {
-    // Ignore
+    // Fallback to memorySlots
   }
   return next;
 }

@@ -16,6 +16,8 @@
     "build": "npm run build -w shared && npm run build -w worker && npm run build -w extension && npm run build -w companion",
     "build:chrome": "npm run build -w shared && npm run build:chrome -w extension",
     "build:firefox": "npm run build -w shared && npm run build:firefox -w extension",
+    "build:safari": "npm run build -w shared && npm run build:safari -w extension",
+    "build:safari:xcode": "bash scripts/build-safari-xcode.sh",
     "build:companion": "npm run build -w shared && npm run build -w companion",
     "b2b-audit": "node shared/dist/b2b-audit-cli.js",
     "release:check": "npm run build -w shared && node --experimental-strip-types scripts/release-check.ts",
