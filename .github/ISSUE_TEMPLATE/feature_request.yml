@@ -1,0 +1,23 @@
+name: Feature Request
+description: Propose a new merchant adapter, proof-card improvement, or privacy-preserving feature
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: Which checkout fee, promo condition, or pricing-transparency gap does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy & Permission Impact
+      description: Confirm whether this avoids <all_urls>, affiliate tags, auto-popups, and PII collection.

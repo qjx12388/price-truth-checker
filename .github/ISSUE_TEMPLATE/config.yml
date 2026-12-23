@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security & Privacy Vulnerability Report (Private)
+    url: https://github.com/qjx12388/price-truth-checker/security/advisories/new
+    about: Report PII leaks, manifest verification issues, or CSP bypasses privately.
+  - name: GitHub Discussions (Questions & Adapter Ideas)
+    url: https://github.com/qjx12388/price-truth-checker/discussions
+    about: Discuss checkout fee patterns, merchant coverage, and local workflows.

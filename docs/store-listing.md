@@ -1,4 +1,4 @@
-# Store Listing & Review Disclosures — `v1.0.0` (GA)
+# Store Listing & Review Disclosures — `v1.1.1` (GA)
 
 ## 1. Metadata & Identifiers
 
@@ -6,20 +6,22 @@
 | :--- | :--- |
 | **Extension Name (EN)** | Price Truth Checker |
 | **Extension Name (`zh-CN`)** | Price Truth Checker（价格真相核查） |
-| **Version** | `1.0.0` (General Availability) |
-| **Browser Floor** | Chrome `120+`, Edge `120+`, Firefox `128+` (`strict_min_version: 140.0` for `data_collection_permissions`) |
+| **Version** | `1.1.1` (General Availability) |
+| **Browser Floor** | Chrome `120+`, Edge `120+`, Firefox `128+` (`strict_min_version: 140.0` for `data_collection_permissions`), Safari `17+` (macOS/iOS MV3) |
 | **Firefox Gecko ID** | `price-truth-checker@qjx12388.github.io` |
 | **Firefox `strict_min_version`** | `140.0` (supports `data_collection_permissions.optional`) |
 | **Firefox Data Collection** | `required: ["none"]`, `optional: ["technicalAndInteraction"]` |
-| **Chrome / Edge Archive** | `extension/.output/price-truth-checkerextension-1.0.0-chrome.zip` |
-| **Firefox Archive** | `extension/.output/price-truth-checkerextension-1.0.0-firefox.zip` |
+| **Chrome / Edge Archive** | `price-truth-checker-1.1.1-chrome-mv3.zip` |
+| **Firefox Archive** | `price-truth-checker-1.1.1-firefox-mv3.zip` |
+| **Safari MV3 Archive** | `price-truth-checker-1.1.1-safari-mv3.zip` |
+| **Safari macOS App Container** | `PriceTruthChecker-Safari-1.1.1-macos-universal.dmg` |
 | **Compliance Spec** | `docs/COMPLIANCE-SPEC-v1.md` |
-| **Privacy Policy** | `docs/privacy-policy.md` (host on public GitHub Pages URL before submission) |
+| **Privacy Policy** | `https://qjx12388.github.io/price-truth-checker/privacy.html` (source: `docs/privacy-policy.md`) |
 | **Audit Readiness** | `docs/audits/v1.0-privacy-audit-readiness.md` *(external auditor sign-off pending engagement)* |
-| **Security Policy** | `SECURITY.md` + `status/.well-known/security.txt` |
-| **Status Page** | `status/index.html` |
+| **Security Policy** | `SECURITY.md` + `https://qjx12388.github.io/price-truth-checker/.well-known/security.txt` |
+| **Status Page** | `https://qjx12388.github.io/price-truth-checker/status/` |
 
-> Note: Uploading `v1.0.0` archives to Chrome Web Store, Microsoft Edge Add-ons, and Firefox AMO (staged rollout `10% → 50% → 100%`) requires maintainer store accounts and credentials post-push.
+> Note: Uploading `v1.1.1` archives to Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO (staged rollout `10% → 50% → 100%`), and Apple App Store Connect requires maintainer store accounts and signing certificates post-release.
 
 ---
 
@@ -113,5 +115,25 @@ Price Truth Checker 帮助消费者在点击付款前看清真实到手价——
 npm ci
 npm run build:firefox
 npm run zip:firefox -w extension
-# Output: extension/.output/price-truth-checkerextension-1.0.0-firefox.zip
+# Output: extension/.output/price-truth-checkerextension-1.1.1-firefox.zip
 ```
+
+## 8. Store Upload Checklists (Chrome, Edge, Firefox AMO, Apple Safari)
+
+### Chrome Web Store & Microsoft Edge Add-ons
+1. Download `price-truth-checker-1.1.1-chrome-mv3.zip` and verify against `SHA256SUMS.txt`.
+2. Upload package in Chrome Web Store Developer Dashboard / Partner Center.
+3. Paste the Single-Purpose Statement (Section 2), 15 host-permission justifications (Section 3), and zero-remote-code attestation (Section 4).
+4. Set Privacy Policy URL to `https://qjx12388.github.io/price-truth-checker/privacy.html`.
+5. Upload `1280×800` screenshots (Section 6) and submit for staged rollout (`10% → 50% → 100%`).
+
+### Firefox AMO
+1. Download `price-truth-checker-1.1.1-firefox-mv3.zip` and generate a clean source tarball (`git archive --format=zip -o source.zip v1.1.1`).
+2. Confirm Gecko ID `price-truth-checker@qjx12388.github.io` and `data_collection_permissions` declarations match Section 1.
+3. Submit zip + source tarball + Section 7 build commands to AMO Developer Hub.
+
+### Apple Safari Web Extension (macOS & iOS App Store / Developer ID Notarization)
+1. On macOS with Xcode installed, run `npm ci && npm run build:safari:xcode` (or use `PriceTruthChecker-Safari-1.1.1-macos-universal.dmg` for direct distribution).
+2. Configure your Apple Developer Team ID, provisioning profiles, and signing identity inside Xcode for both macOS and iOS targets.
+3. For direct macOS distribution outside the App Store, sign with Developer ID Application, submit via `xcrun notarytool submit --wait`, and staple via `xcrun stapler staple`.
+4. For App Store submission, archive in Xcode → Upload to App Store Connect, attach Privacy Policy URL `https://qjx12388.github.io/price-truth-checker/privacy.html`, and declare App Privacy ("Data Not Collected" by default; optional anonymous aggregate notes if opt-in is disclosed).

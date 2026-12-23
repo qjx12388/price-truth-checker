@@ -1,0 +1,52 @@
+name: Bug Report / Selector Drift
+description: Report a parsing error, checkout fee mismatch, extension bug, or selector drift
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please scrub any personal data (names, addresses, order IDs, cookies) before pasting HTML or screenshots. For privacy/security issues, see [`SECURITY.md`](../../SECURITY.md).
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Component / Browser Surface
+      options:
+        - Chrome MV3 Extension
+        - Edge MV3 Extension
+        - Firefox MV3 Extension
+        - Safari MV3 Extension (macOS / iOS)
+        - Offline Companion PWA
+        - Public Index Web (index-web)
+        - Status Page / Worker API
+        - B2B Audit CLI
+    validations:
+      required: true
+  - type: input
+    id: merchant
+    attributes:
+      label: Merchant / Site (if applicable)
+      placeholder: "e.g. Airbnb, DoorDash, Instacart, Ticketmaster, JD, Ctrip/Trip.com, Temu, Best Buy"
+  - type: input
+    id: version
+    attributes:
+      label: Version & Browser
+      placeholder: "e.g. v1.1.1 on Safari 18 / Chrome 131"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Click extension icon / Side Panel
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Breakdown
+    validations:
+      required: true
