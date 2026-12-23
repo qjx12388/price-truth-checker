@@ -157,8 +157,10 @@ export function App() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `price-truth-${card.merchant}-${layout}.png`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
   const handleCopyMarkdown = async () => {
