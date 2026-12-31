@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   canary:
@@ -45,3 +46,46 @@ jobs:
           name: sbom-cyclonedx
           path: sbom-cyclonedx.json
           retention-days: 30
+
+      - name: Probe all live GitHub Pages URLs & latest release SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for URL in \
+            "https://qjx12388.github.io/price-truth-checker/" \
+            "https://qjx12388.github.io/price-truth-checker/companion/" \
+            "https://qjx12388.github.io/price-truth-checker/index/" \
+            "https://qjx12388.github.io/price-truth-checker/status/" \
+            "https://qjx12388.github.io/price-truth-checker/privacy.html"; do
+            BODY=$(curl -fsSL "$URL")
+            test -n "$BODY"
+            echo "OK: $URL"
+          done
+          SUMS_URL=$(gh release view -R "$REPO" --json assets --jq '.assets[] | select(.name == "SHA256SUMS.txt") | .url')
+          test -n "$SUMS_URL"
+          curl -fsSIL "$SUMS_URL" > /dev/null
+          echo "OK: SHA256SUMS.txt reachable"
+
+      - name: Sync self-healing incident issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          JOB_STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          TITLE="[Ops] Nightly Canary Failed"
+          EXISTING=$(gh issue list -R "$REPO" --label ops --state open --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)
+          if [ "$JOB_STATUS" != "success" ]; then
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" -R "$REPO" --body "Nightly canary failed again: $RUN_URL"
+            else
+              gh issue create -R "$REPO" --title "$TITLE" --label ops --body "Automated nightly canary detected a failure.\n\n- Run: $RUN_URL\n- This issue will auto-close once the nightly canary passes again."
+            fi
+          elif [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" -R "$REPO" --body "Recovered: nightly canary passed ($RUN_URL). Auto-closing."
+            gh issue close "$EXISTING" -R "$REPO"
+          fi
