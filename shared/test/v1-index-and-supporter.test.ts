@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   buildAntiDifferencingIndexSnapshot,
   buildProofCardData,
   buildProofCardRenderPlan,
+  encodeSolidCardPng,
   formatWeeklyIndexCsv,
   renderProofCardPng,
   toSampleTier,
@@ -222,5 +224,38 @@ describe('v1.0 D10-A2 — offline Ed25519 Supporter Token & Proof Card themes', 
     const allText = compactPng.plan.ops.map((o) => o.text).join(' ');
     expect(allText).not.toContain('room-123456');
     expect(allText).toContain('ID: ****3456');
+  });
+
+  it('encodeSolidCardPng produces valid zlib/CRC32 PNG bytes matching exact regions', () => {
+    const png = encodeSolidCardPng(120, 400, [10, 20, 30], [40, 50, 60], [70, 80, 90]);
+    expect(Array.from(png.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    // Walk chunks and verify every CRC32 against zlib.crc32 (Node 22 native)
+    let offset = 8;
+    const idatParts: Buffer[] = [];
+    while (offset < png.length) {
+      const dv = new DataView(png.buffer, png.byteOffset + offset, 8);
+      const len = dv.getUint32(0, false);
+      const type = Buffer.from(png.subarray(offset + 4, offset + 8)).toString('ascii');
+      const data = png.subarray(offset + 8, offset + 8 + len);
+      const crcActual = new DataView(png.buffer, png.byteOffset + offset + 8 + len, 4).getUint32(0, false);
+      const crcExpected = zlib.crc32(png.subarray(offset + 4, offset + 8 + len)) >>> 0;
+      expect(crcActual).toBe(crcExpected);
+      if (type === 'IDAT') idatParts.push(Buffer.from(data));
+      offset += 12 + len;
+    }
+
+    // Decompress IDAT (also verifies Adler-32 trailer across > 5552 bytes!)
+    const raw = zlib.inflateSync(Buffer.concat(idatParts));
+    const stride = 1 + 120 * 3;
+    expect(raw.length).toBe(stride * 400);
+    // Top bar (y=0, x=0) -> accent [10,20,30]
+    expect(Array.from(raw.subarray(1, 4))).toEqual([10, 20, 30]);
+    // Background (y=50, x=60) -> bg [40,50,60]
+    expect(Array.from(raw.subarray(50 * stride + 1 + 60 * 3, 50 * stride + 4 + 60 * 3))).toEqual([40, 50, 60]);
+    // Card band inside margin (y=200, x=60) -> box [70,80,90]
+    expect(Array.from(raw.subarray(200 * stride + 1 + 60 * 3, 200 * stride + 4 + 60 * 3))).toEqual([70, 80, 90]);
+    // Card band outside margin (y=200, x=10) -> bg [40,50,60]
+    expect(Array.from(raw.subarray(200 * stride + 1 + 10 * 3, 200 * stride + 4 + 10 * 3))).toEqual([40, 50, 60]);
   });
 });

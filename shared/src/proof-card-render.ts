@@ -330,13 +330,25 @@ export function buildProofCardRenderPlan(
   };
 }
 
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i += 1) {
-    c ^= bytes[i] ?? 0;
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i += 1) {
+    let c = i;
     for (let k = 0; k < 8; k += 1) {
       c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+const ADLER_MOD = 65521;
+const ADLER_NMAX = 5552;
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    c = (CRC32_TABLE[(c ^ (bytes[i] ?? 0)) & 0xff] ?? 0) ^ (c >>> 8);
   }
   return (c ^ 0xffffffff) >>> 0;
 }
@@ -344,9 +356,16 @@ function crc32(bytes: Uint8Array): number {
 function adler32(bytes: Uint8Array): number {
   let s1 = 1;
   let s2 = 0;
-  for (let i = 0; i < bytes.length; i += 1) {
-    s1 = (s1 + (bytes[i] ?? 0)) % 65521;
-    s2 = (s2 + s1) % 65521;
+  let i = 0;
+  const len = bytes.length;
+  while (i < len) {
+    const end = Math.min(i + ADLER_NMAX, len);
+    for (; i < end; i += 1) {
+      s1 += bytes[i] ?? 0;
+      s2 += s1;
+    }
+    s1 %= ADLER_MOD;
+    s2 %= ADLER_MOD;
   }
   return ((s2 << 16) | s1) >>> 0;
 }
@@ -383,27 +402,26 @@ export function encodeSolidCardPng(
 ): Uint8Array {
   const stride = 1 + width * 3;
   const raw = new Uint8Array(stride * height);
+  const topBarRow = new Uint8Array(stride);
+  const bgRow = new Uint8Array(stride);
+  const cardBandRow = new Uint8Array(stride);
+  for (let x = 0; x < width; x += 1) {
+    const px = 1 + x * 3;
+    topBarRow[px] = accentRgb[0];
+    topBarRow[px + 1] = accentRgb[1];
+    topBarRow[px + 2] = accentRgb[2];
+    bgRow[px] = bgRgb[0];
+    bgRow[px + 1] = bgRgb[1];
+    bgRow[px + 2] = bgRgb[2];
+    const rgb = x > 48 && x < width - 48 ? boxRgb : bgRgb;
+    cardBandRow[px] = rgb[0];
+    cardBandRow[px + 1] = rgb[1];
+    cardBandRow[px + 2] = rgb[2];
+  }
   for (let y = 0; y < height; y += 1) {
-    const rowStart = y * stride;
-    raw[rowStart] = 0;
-    const isTopBar = y < 12;
-    const isCardBand = y > 180 && y < height - 160;
-    for (let x = 0; x < width; x += 1) {
-      const px = rowStart + 1 + x * 3;
-      if (isTopBar) {
-        raw[px] = accentRgb[0];
-        raw[px + 1] = accentRgb[1];
-        raw[px + 2] = accentRgb[2];
-      } else if (isCardBand && x > 48 && x < width - 48) {
-        raw[px] = boxRgb[0];
-        raw[px + 1] = boxRgb[1];
-        raw[px + 2] = boxRgb[2];
-      } else {
-        raw[px] = bgRgb[0];
-        raw[px + 1] = bgRgb[1];
-        raw[px + 2] = bgRgb[2];
-      }
-    }
+    const template =
+      y < 12 ? topBarRow : y > 180 && y < height - 160 ? cardBandRow : bgRow;
+    raw.set(template, y * stride);
   }
 
   const maxBlock = 65535;
