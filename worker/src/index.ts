@@ -216,6 +216,18 @@ async function checkRateLimit(
   return limiter.check(rateKey, limit, windowSec, nowSec);
 }
 
+function topKeyByCount<K>(counts: Map<K, number>, fallback: K): K {
+  let bestKey = fallback;
+  let bestCount = -1;
+  for (const [key, count] of counts.entries()) {
+    if (count > bestCount) {
+      bestKey = key;
+      bestCount = count;
+    }
+  }
+  return bestKey;
+}
+
 async function refreshBucketCache(
   env: WorkerEnv,
   parityKey: string,
@@ -234,7 +246,11 @@ async function refreshBucketCache(
   if (rows.length === 0) return 0;
 
   const stats = computeBucketStats(rows);
-  const maxExpiry = Math.max(...rows.map((r) => r.expires_at));
+  let maxExpiry = rows[0]!.expires_at;
+  for (let i = 1; i < rows.length; i += 1) {
+    const exp = rows[i]!.expires_at;
+    if (exp > maxExpiry) maxExpiry = exp;
+  }
   await env.DB.prepare(
     `INSERT INTO parity_bucket_cache (
        parity_key, tier_flag, sample_count, min_all_in_minor, p25_all_in_minor,
@@ -336,12 +352,8 @@ export async function evaluateRollingDrift(
       agg.sampleCount > 0
         ? Math.round((agg.degradedCount / agg.sampleCount) * 1000) / 10
         : 0;
-    const dominantVersion =
-      [...agg.versionCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
-      '0.3.0';
-    const topErrorCode: HealthErrorCode =
-      [...agg.errorCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
-      'none';
+    const dominantVersion = topKeyByCount(agg.versionCounts, '0.3.0');
+    const topErrorCode: HealthErrorCode = topKeyByCount(agg.errorCounts, 'none');
     const driftAlert =
       (agg.sampleCount >= DRIFT_MIN_SAMPLES &&
         agg.degradedCount / agg.sampleCount >= DRIFT_DEGRADED_RATIO) ||

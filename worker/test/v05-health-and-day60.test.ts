@@ -288,4 +288,27 @@ describe('worker/v0.5 — D05-2 health counters, drift alerting & D05-5 Day-60 s
       classifyDay60Decision({ rollingCoveragePct: 20, meanAdapterUptimePct: 98, totalInstalls: 1200, b2bLois: 0 }).outcome,
     ).toBe('KILL_ARCHIVE');
   });
+
+  it('evaluateRollingDrift picks dominant adapter_version and top error_code without sorting', async () => {
+    const { db, sqlite } = createLocalD1();
+    const now = 1_766_500_000;
+    const hour = Math.floor(now / 3600) * 3600;
+    const ins = sqlite.prepare(
+      `INSERT INTO adapter_health_buckets
+       (hour_bucket, merchant, adapter_version, status, error_code, hit_count)
+       VALUES (?, 'temu', ?, ?, ?, ?)`,
+    );
+    ins.run(hour, '0.2.0', 'OK', 'none', 3);
+    ins.run(hour, '0.3.1', 'DEGRADED', 'missing_base', 7);
+    ins.run(hour, '0.3.1', 'DEGRADED', 'missing_total', 2);
+    ins.run(hour, '0.3.1', 'OK', 'none', 5);
+
+    const { evaluateRollingDrift } = await import('../src/index.js');
+    const drifts = await evaluateRollingDrift({ DB: db }, now);
+    const temu = drifts.find((d) => d.merchant === 'temu');
+    expect(temu).toBeDefined();
+    expect(temu?.adapter_version).toBe('0.3.1');
+    expect(temu?.top_error_code).toBe('missing_base');
+    expect(temu?.drift_alert).toBe(true);
+  });
 });
