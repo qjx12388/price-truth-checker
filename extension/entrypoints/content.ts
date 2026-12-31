@@ -1,6 +1,7 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import type { SelectorManifest } from '@price-truth-checker/shared';
 import { AdapterRegistry } from '../src/adapters/registry.js';
+import { fingerprintRunResult } from '../src/content-fingerprint.js';
 
 export const CONTENT_MATCH_PATTERNS = [
   '*://*.airbnb.com/*',
@@ -28,6 +29,8 @@ export default defineContentScript({
     let timer: ReturnType<typeof setTimeout> | null = null;
     let lastHref = window.location.href;
     let manifestReady: Promise<void> | null = null;
+    let lastSentFingerprint: string | null = null;
+    let pendingWhileHidden = false;
 
     const loadVerifiedManifest = (): Promise<void> =>
       new Promise((resolve) => {
@@ -54,12 +57,23 @@ export default defineContentScript({
       return manifestReady;
     };
 
-    const sendScan = () => {
+    const sendScan = (force = false) => {
+      if (!force && document.hidden) {
+        pendingWhileHidden = true;
+        return;
+      }
+      pendingWhileHidden = false;
       void ensureManifestLoaded().then(() => {
         try {
           const currentUrl = new URL(window.location.href);
           const result = registry.run(document, currentUrl);
-          if (result.status === 'UNSUPPORTED') return;
+          if (result.status === 'UNSUPPORTED') {
+            lastSentFingerprint = null;
+            return;
+          }
+          const fp = fingerprintRunResult(currentUrl.href, result);
+          if (!force && fp === lastSentFingerprint) return;
+          lastSentFingerprint = fp;
           chrome.runtime.sendMessage(
             {
               type: 'PTC_SCAN_RESULT',
@@ -77,14 +91,26 @@ export default defineContentScript({
     };
 
     const scheduleScan = () => {
+      if (document.hidden) {
+        pendingWhileHidden = true;
+        return;
+      }
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        timer = null;
         if (typeof requestIdleCallback === 'function') {
-          requestIdleCallback(sendScan, { timeout: 200 });
+          requestIdleCallback(() => sendScan(false), { timeout: 200 });
         } else {
-          sendScan();
+          sendScan(false);
         }
       }, 250);
+    };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden && pendingWhileHidden) {
+        pendingWhileHidden = false;
+        scheduleScan();
+      }
     };
 
     // Initial read-only scan after loading cached verified manifest
@@ -106,12 +132,28 @@ export default defineContentScript({
 
     window.addEventListener('popstate', scheduleScan);
     window.addEventListener('hashchange', scheduleScan);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener(
+      'pagehide',
+      () => {
+        observer.disconnect();
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        window.removeEventListener('popstate', scheduleScan);
+        window.removeEventListener('hashchange', scheduleScan);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      },
+      { once: true },
+    );
 
     // Allow explicit on-demand rescan from the side panel (refreshing manifest too)
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type === 'PTC_RESCAN') {
+        lastSentFingerprint = null;
         manifestReady = loadVerifiedManifest();
-        sendScan();
+        sendScan(true);
         sendResponse({ ok: true });
       }
       return false;
